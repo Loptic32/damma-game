@@ -15,6 +15,7 @@
 | `js/lessons-data.js` | الدروس (مولد من `tests/build-lessons.js`) |
 | `js/vision.js` | قراءة اللوحة من صورة |
 | `sw.js` | العمل بدون إنترنت (مولد من `tests/build-sw.js`) |
+| `design/` | صور التصميم وكود رسمها، مو جزء من اللعبة |
 
 ## قوة المستويات
 

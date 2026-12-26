@@ -1,0 +1,6 @@
+const {SC,sboard,sph,face,tray,cnt}=require('./scene');const {ic,ar}=require('./ui');
+const MID='....W... .bbb.bbb b.bb...b bb...... ..ww.... ww....ww www.www. ...B....';const X={};
+const L=['أ','ب','ج','د','هـ','و'],f=['souq','bahar','leil','qarq','ghuroob','rabee'];
+f.forEach((k,i)=>{const set=SC[k].set,o={pos:MID,sc:k,last:[[3,5],[7,3]],sel:[4,3],dots:[[3,3],[4,4]]};
+ X[`${50+i}-khalfiya-${'abjdhw'[i]}-${k}`]=sph(k,`<div class="tb" style="padding:0 12px"><span class="ib">${ic('back',26)}</span><h1 style="padding-inline-start:8px">ضد البوت</h1><span class="ib">${ic('gear')}</span></div><div class="grow" style="padding-top:62px"><div class="who"><span class="av">${ic('bot',24)}</span><b>البوت</b><span class="sm">مستوى ٤، زين</span><span class="cp">أكل ٣</span></div>${tray(set,'wM',3)}<div class="bw" style="padding:0 5px">${sboard(o)}</div>${tray(set,'bM',3)}<div class="who"><span class="av">${face(set,'wM',34)}</span><b>إنت</b><span class="turn">دورك</span><span class="cp">أكلت ٣</span></div></div><div class="row"><span class="bt p">${ic('bulb')}أحسن حركة</span><span class="bt v">${ic('undo',22)}تراجع</span><span class="bt v">${ic('new',22)}لعبة جديدة</span></div>`)});
+module.exports=X;

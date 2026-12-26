@@ -1,0 +1,23 @@
+// لوحة الشخصيات: منظور مايل
+const {ar}=require('./art');const parse=s=>s.trim().split(/\s+/).map(l=>[...l]);
+const W=42,H=38.5;
+function person(w,k){const cl=w?['#FFFFFF','#DCD3C4']:['#8C4A2B','#5A2A15'],ol='#3A1D0C',gh=w?'#fff':'#fff';const id=w?'pw':'pb';
+ const drape='M-10.500 -13 C-13.500 -27 -9 -36.500 0 -36.500 C9 -36.500 13.500 -27 10.500 -13 C8.800 -11.600 7 -12 5.800 -13.600 L6.400 -21 C6 -26 3.500 -27.600 0 -27.600 C-3.500 -27.600 -6 -26 -6.400 -21 L-5.800 -13.600 C-7 -12 -8.800 -11.600 -10.500 -13Z';
+ const body='M-11 1 C-12.800 -12 -8.500 -18.500 0 -18.500 C8.500 -18.500 12.800 -12 11 1 C7 4.400 -7 4.400 -11 1Z';
+ return `<g><ellipse cy="2" rx="${k?17.5:14.5}" ry="${k?8:6.4}" fill="${k?'#B9791A':w?'#1F6FB5':'#A3201A'}" stroke="${ol}" stroke-width="1"/><ellipse cy=".4" rx="${k?17.5:14.5}" ry="${k?8:6.4}" fill="${k?'url(#gold)':w?'#58B4F0':'#EA4A3A'}" stroke="${ol}" stroke-width="1"/>
+ <g transform="scale(${k?1.1:.98})"><path d="${body}" fill="url(#${id})" stroke="${ol}" stroke-width="1.300"/>${k?`<path d="M-11 1 C-12.800 -12 -8.500 -18.500 0 -18.500 C-3 -12 -4 -4 -3.600 3.300 C-7 3.300 -9 2.600 -11 1Z M11 1 C12.800 -12 8.500 -18.500 0 -18.500 C3 -12 4 -4 3.600 3.300 C7 3.300 9 2.600 11 1Z" fill="${w?'#1E1A18':'#3B1208'}" stroke="#F2BE45" stroke-width="1.500"/>`:`<path d="M0 -13V-4" stroke="${ol}" stroke-opacity=".35" stroke-width="1"/>`}
+ <circle cy="-20.500" r="7.600" fill="#D79E6C" stroke="${ol}" stroke-width="1"/><path d="M-5.400 -18 C-3 -19.400 3 -19.400 5.400 -18 C5.200 -14.500 3 -12.400 0 -12.400 C-3 -12.400 -5.200 -14.500 -5.400 -18Z" fill="#2A150B"/><path d="M-1.800 -16.200Q0 -15.200 1.800 -16.200" stroke="#D79E6C" stroke-width="1.100" fill="none"/><circle cx="-2.700" cy="-21.400" r="1.150" fill="#1b0e06"/><circle cx="2.700" cy="-21.400" r="1.150" fill="#1b0e06"/>
+ <path d="${drape}" fill="${gh}" stroke="${ol}" stroke-width="1.200" stroke-linejoin="round"/>${w?'':`<path d="${drape}" fill="url(#shem)"/>`}
+ <path d="M-9.600 -28.500Q0 -32 9.600 -28.500" stroke="${k?'#5e3a00':'#120c08'}" stroke-width="${k?4:3}" fill="none" stroke-linecap="round"/>${k?'<path d="M-9.600 -28.500Q0 -32 9.600 -28.500" stroke="#FFD35A" stroke-width="2.400" fill="none" stroke-linecap="round"/><path d="M-8.400 -32Q0 -35.800 8.400 -32" stroke="#5e3a00" stroke-width="3.800" fill="none" stroke-linecap="round"/><path d="M-8.400 -32Q0 -35.800 8.400 -32" stroke="#FFD35A" stroke-width="2.200" fill="none" stroke-linecap="round"/>':''}</g></g>`}
+const fdefs=`<svg width="0" height="0" style="position:absolute"><defs><linearGradient id="pw" x1="0" y1="0" x2="1" y2=".3"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#D9CFBE"/></linearGradient><linearGradient id="pb" x1="0" y1="0" x2="1" y2=".3"><stop offset="0" stop-color="#8F4A28"/><stop offset="1" stop-color="#562812"/></linearGradient><g id="furej-wM">${person(1,0)}</g><g id="furej-bM">${person(0,0)}</g><g id="furej-wK">${person(1,1)}</g><g id="furej-bK">${person(0,1)}</g></defs></svg>`;
+function fboard(o){const p=parse(o.pos),X=c=>c*W+W/2,Y=r=>r*H+H/2;let g='';const bw=8*W,bh=8*H;
+ g+=`<rect x="-6" y="-6" width="${bw+12}" height="${bh+26}" rx="8" fill="#6E3F1C"/><rect x="-6" y="-6" width="${bw+12}" height="${bh+12}" rx="8" fill="#B9773A" stroke="#3A1D0C" stroke-width="1.500"/>`;
+ for(let i=0;i<14;i++)g+=`<rect x="${-3+i*24.600}" y="${bh+8.500}" width="21" height="8" rx="2" fill="#8E5426"/>`;
+ for(let r=0;r<8;r++)for(let c=0;c<8;c++)g+=`<rect x="${c*W}" y="${r*H}" width="${W}" height="${H}" fill="${(r+c)%2?'#E3B56C':'#F6D596'}"/>`;
+ g+=`<rect width="${bw}" height="7" fill="#8E5426" opacity=".35"/><rect width="${bw}" height="${bh}" fill="none" stroke="#7A4519" stroke-width="1.500"/>`;
+ (o.last||[]).forEach(([r,c])=>g+=`<rect x="${c*W+1}" y="${r*H+1}" width="${W-2}" height="${H-2}" rx="4" fill="#FFF09A" stroke="#E79A12" stroke-width="1.800"/>`);
+ if(o.sel)g+=`<rect x="${o.sel[1]*W+1.500}" y="${o.sel[0]*H+1.500}" width="${W-3}" height="${H-3}" rx="6" fill="#BFF0C6" stroke="#1E8A3C" stroke-width="2.600"/>`;
+ (o.dots||[]).forEach(([r,c])=>g+=`<ellipse cx="${X(c)}" cy="${Y(r)+2}" rx="12" ry="8.500" fill="#1E8A3C" stroke="#fff" stroke-width="2.600"/><path transform="translate(${X(c)},${Y(r)+2})" d="M-4 0l3 3 5.500-5.500" stroke="#fff" stroke-width="2.400" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`);
+ for(let r=0;r<8;r++)for(let c=0;c<8;c++){const x=p[r][c];if(x!=='.')g+=`<use href="#furej-${x.toLowerCase()}${x===x.toUpperCase()?'K':'M'}" x="${X(c)}" y="${Y(r)+12}"/>`}
+ return `<svg class="bd" direction="ltr" viewBox="-7 -14 ${bw+14} ${bh+36}" style="width:100%;display:block">${g}</svg>`}
+module.exports={fboard,fdefs};
