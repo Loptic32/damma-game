@@ -1,0 +1,37 @@
+<!doctype html><meta charset="utf-8"><script type="module">
+// يولد صور لوحات بأشكال وإضاءة وزوايا مختلفة، ويقيس دقة القراءة
+import {homography,mapPt,warp,readCells,guess,refine,edges} from '../js/vision.js';
+const mul=s=>()=>{s=(s+0x6D2B79F5)|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+const STY=[['#e8cfa0','#a9713f','#fbf3df','#3a2113','wood'],['#d9b27c','#d9b27c','#f4ead2','#2b1a10','line'],['#efe7d3','#5d8a4e','#fafafa','#1d1d1d','flat'],['#f3f3f0','#2f2f33','#f2e6c8','#a3241f','flat'],['#d8a25e','#8a5327','#f7f0e0','#6e1f16','wood'],['#c9c2b2','#8f8672','#ffffff','#22356b','flat'],['#f0d9b5','#b58863','#f6e7c6','#1c120b','flat'],['#caa06a','#caa06a','#e9d6ad','#5a2f18','line']];
+function scene(rnd){const R=(a,b)=>a+rnd()*(b-a),N=800,m=60,st=STY[rnd()*STY.length|0],top=new OffscreenCanvas(N+2*m,N+2*m),g=top.getContext('2d');
+  g.fillStyle=['#4a2c18','#222','#7a4a25','#8c8c86'][rnd()*4|0];g.fillRect(0,0,N+2*m,N+2*m);const c=N/8;
+  for(let r=0;r<8;r++)for(let k=0;k<8;k++){g.fillStyle=(r+k)%2?st[1]:st[0];g.fillRect(m+k*c,m+r*c,c,c)}
+  if(st[4]==='wood'){for(let i=0;i<500;i++){g.fillStyle=`rgba(60,30,10,${R(.02,.1)})`;g.fillRect(m+R(0,N),m+R(0,N),R(40,200),R(1,3))}}
+  if(st[4]==='line'||rnd()<.4){g.strokeStyle='rgba(30,15,5,.75)';g.lineWidth=R(2,5);for(let i=0;i<=8;i++){g.beginPath();g.moveTo(m+i*c,m);g.lineTo(m+i*c,m+N);g.moveTo(m,m+i*c);g.lineTo(m+N,m+i*c);g.stroke()}}
+  const truth=new Int8Array(64),nl=3+rnd()*14|0,nd=3+rnd()*14|0;const put=(v,n)=>{while(n>0){const q=rnd()*64|0;if(!truth[q]){truth[q]=v;n--}}};put(1,nl);put(-1,nd);
+  const lean=R(0,.13),rad=R(.31,.41)*c,sx=R(-8,8),sy=R(2,10);
+  for(let q=0;q<64;q++)if(truth[q]){const x=m+((q&7)+.5)*c+R(-.06,.06)*c,y=m+((q>>3)+.5)*c+R(-.05,.05)*c,col=truth[q]===1?st[2]:st[3];
+    g.fillStyle='rgba(0,0,0,.35)';g.beginPath();g.ellipse(x+sx,y+sy,rad*1.03,rad*1.03,0,0,7);g.fill();const h=lean*c;g.fillStyle=col;g.filter='brightness(.72)';for(let i=0;i<=h;i++){g.beginPath();g.arc(x,y-i,rad,0,7);g.fill()}g.filter='none';
+    const gr=g.createRadialGradient(x-rad*.4,y-h-rad*.4,2,x,y-h,rad*1.25);gr.addColorStop(0,'rgba(255,255,255,.35)');gr.addColorStop(.5,'rgba(255,255,255,0)');gr.addColorStop(1,'rgba(0,0,0,.3)');g.fillStyle=col;g.beginPath();g.arc(x,y-h,rad,0,7);g.fill();g.fillStyle=gr;g.beginPath();g.arc(x,y-h,rad,0,7);g.fill();
+    if(rnd()<.8){g.strokeStyle=truth[q]===1?'rgba(90,60,20,.4)':'rgba(255,220,180,.25)';g.lineWidth=3;for(const f of[.7,.35]){g.beginPath();g.arc(x,y-h,rad*f,0,7);g.stroke()}}}
+  // تصوير بمنظور
+  const W=900,H=1200,t=R(0,.16),rot=R(-.12,.12),s=R(.62,.9)*W/2,cx=W/2+R(-30,30),cy=H/2+R(-80,80);let q=[[-1+t,-1+t*.8],[1-t,-1+t*.8],[1,1-t*.4],[-1,1-t*.4]].map(([a,b])=>[cx+s*(a*Math.cos(rot)-b*Math.sin(rot))+R(-12,12),cy+s*(a*Math.sin(rot)+b*Math.cos(rot))+R(-12,12)]);
+  const src=g.getImageData(0,0,N+2*m,N+2*m),out=new ImageData(W,H),[a,b,cc,d,e,f,g6,h7]=homography(q),A=[[a,b,cc],[d,e,f],[g6,h7,1]];
+  const det=A[0][0]*(A[1][1]*A[2][2]-A[1][2]*A[2][1])-A[0][1]*(A[1][0]*A[2][2]-A[1][2]*A[2][0])+A[0][2]*(A[1][0]*A[2][1]-A[1][1]*A[2][0]);const I=[[A[1][1]*A[2][2]-A[1][2]*A[2][1],A[0][2]*A[2][1]-A[0][1]*A[2][2],A[0][1]*A[1][2]-A[0][2]*A[1][1]],[A[1][2]*A[2][0]-A[1][0]*A[2][2],A[0][0]*A[2][2]-A[0][2]*A[2][0],A[0][2]*A[1][0]-A[0][0]*A[1][2]],[A[1][0]*A[2][1]-A[1][1]*A[2][0],A[0][1]*A[2][0]-A[0][0]*A[2][1],A[0][0]*A[1][1]-A[0][1]*A[1][0]]].map(r=>r.map(v=>v/det));
+  const bg=[R(60,200),R(60,190),R(60,180)],ga=R(-.45,.45),gb=R(-.45,.45),ex=R(.6,1.15),tint=[R(.92,1.1),1,R(.8,1.08)],noise=R(2,11),glare=rnd()<.3?[R(.2,.8)*W,R(.3,.7)*H,R(60,130)]:null;
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){const w=I[2][0]*x+I[2][1]*y+I[2][2],u=(I[0][0]*x+I[0][1]*y+I[0][2])/w*N+m,v=(I[1][0]*x+I[1][1]*y+I[1][2])/w*N+m,o=(y*W+x)*4;let k=ex*(1+ga*(x/W-.5)+gb*(y/H-.5)),gl=0;if(glare){const z=Math.hypot(x-glare[0],y-glare[1])/glare[2];gl=70*Math.exp(-z*z)}
+    const n=(rnd()+rnd()-1)*noise;if(u<0||v<0||u>=N+2*m||v>=N+2*m){const z=((x>>4)+(y>>5))%2*6;for(let c3=0;c3<3;c3++)out.data[o+c3]=(bg[c3]+z)*k*tint[c3]+n}else{const p=((v|0)*(N+2*m)+(u|0))*4;for(let c3=0;c3<3;c3++)out.data[o+c3]=src.data[p+c3]*k*tint[c3]+n+gl}out.data[o+3]=255}
+  return{out,q,truth,W,H,blur:R(0,1.6)}}
+window.run=async(from,n,mode)=>{const res={n:0,cells:0,wrong:0,miss:0,extra:0,color:0,perfect:0,flag:0,unflagged:0,guessOk:0,bad:[]};
+  for(let i=from;i<from+n;i++){const rnd=mul(i*7919+13),sc=scene(rnd),cv=new OffscreenCanvas(sc.W,sc.H),x=cv.getContext('2d',{willReadFrequently:true});const c0=new OffscreenCanvas(sc.W,sc.H);c0.getContext('2d').putImageData(sc.out,0,0);x.filter=`blur(${sc.blur}px)`;x.drawImage(c0,0,0);
+    const bl=await cv.convertToBlob({type:'image/jpeg',quality:.75}),bm=await createImageBitmap(bl);x.filter='none';x.drawImage(bm,0,0);const img=x.getImageData(0,0,sc.W,sc.H);
+    const side=Math.hypot(sc.q[1][0]-sc.q[0][0],sc.q[1][1]-sc.q[0][1]);let q;
+    if(mode==='auto'){q=guess(img).q;const e=Math.max(...q.map((p,j)=>Math.hypot(p[0]-sc.q[j][0],p[1]-sc.q[j][1])));if(e<side*.045)res.guessOk++}
+    else{q=sc.q.map(p=>[p[0]+(rnd()-.5)*side*.045,p[1]+(rnd()-.5)*side*.045]);if(mode==='snap'){const E=edges(img);q=refine(E,q.map(p=>p.map(v=>v*E.k)),[.012,.006,.003]).q.map(p=>p.map(v=>v/E.k))}}
+    const c=readCells(warp(img,q));let w=0;c.forEach((v,k)=>{res.cells++;const t=sc.truth[k],low=v.conf<.45;if(low)res.flag++;if(v.v!==t){w++;res.wrong++;if(!low)res.unflagged++;if(!v.v)res.miss++;else if(!t)res.extra++;else res.color++}});res.n++;if(!w)res.perfect++;else if(res.bad.length<12)res.bad.push([i,w])}
+  return res};
+window.show=async(i)=>{const rnd=mul(i*7919+13),sc=scene(rnd);const cv=document.createElement('canvas');cv.width=sc.W;cv.height=sc.H;cv.getContext('2d').putImageData(sc.out,0,0);document.body.append(cv)};
+window.probe=async(i,V)=>{const rnd=mul(i*7919+13),sc=scene(rnd);const c=[];V.readCells(warp(sc.out,sc.q),c);const f=a=>a.map(v=>v.toFixed(0)).join(' ');const g=(t,p)=>c.filter((x,k)=>sc.truth[k]===t&&(p===undefined||(x.r+x.c)%2===p));
+ return ['E','L','D'].map((n,j)=>{const t=[0,1,-1][j];return n+' ring '+f(g(t).map(x=>x.ring).sort((a,b)=>a-b))+' | d2 '+f(g(t).map(x=>x.d2).sort((a,b)=>a-b))+' | diff '+f(g(t).map(x=>x.diff).sort((a,b)=>a-b))}).join('\n')+'\n--'};
+window.ready=1;
+</script>

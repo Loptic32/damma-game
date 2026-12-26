@@ -1,0 +1,5 @@
+// node tests/vision.test.cjs [عدد]   يحتاج خادم على 8123
+const {chromium}=require('playwright');const N=+process.argv[2]||120;(async()=>{const b=await chromium.launch();
+ const job=async(mode,from,n)=>{const p=await b.newPage();p.on('pageerror',e=>console.log(e.message));await p.goto('http://127.0.0.1:8123/tests/vision-page.html');await p.waitForFunction('window.ready');const r=await p.evaluate(([f,n,m])=>run(f,n,m),[from,n,mode]);await p.close();return r};
+ for(const mode of(process.argv[3]||'manual,snap,auto').split(',')){const k=4,rs=await Promise.all(Array.from({length:k},(_,i)=>job(mode,i*1000,N/k|0)));const t={};for(const r of rs)for(const x in r)t[x]=Array.isArray(r[x])?[...(t[x]||[]),...r[x]]:(t[x]||0)+r[x];console.log(mode,`صور ${t.n}، خانات صح ${(100-100*t.wrong/t.cells).toFixed(2)}%، صور كاملة بدون غلط ${t.perfect}/${t.n}، غلط بدون تنبيه ${t.unflagged}، تنبيهات ${t.flag}`,mode==='auto'?'زوايا صح '+t.guessOk:'',`(ناقصة ${t.miss} زايدة ${t.extra} لون ${t.color})`,JSON.stringify(t.bad.slice(0,10)))}
+ await b.close()})();
