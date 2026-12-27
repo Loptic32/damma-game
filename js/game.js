@@ -5,7 +5,7 @@ import {Board,COL} from './board.js';import {Picker,playMove} from './picker.js'
 import {parse,START,legalMoves,applyMove,result,key,count} from './rules.js';
 import {ar,pieces,wrong,why} from './explain.js';
 import {LEVELS} from './levels.js';import {main,aux} from './ai.js';
-import {S,save,track,record} from './store.js';import {play,buzz} from './sound.js';
+import {S,save,track,record} from './store.js';import {play,buzz} from './sound.js';import {say,moveText} from './speak.js';
 let gid=0;
 const tray=(p,n)=>`<div class="tr">${Array.from({length:16},(_,i)=>i<n?`<i class="ate s-${cls(p)}"></i>`:'<i class="dt"></i>').join('')}</div>`;
 export function newGame(mode,level,first){return{mode,level,first,moves:[],id:++gid+'-'+Date.now()}}
@@ -13,8 +13,9 @@ export async function startGame(mode,level,first,replace){
   if(S.game&&S.game.moves.length>1&&!(await ask('عندك لعبة ما خلصت','إذا بديت لعبة جديدة، بتروح اللعبة القديمة.','ابدأ جديدة','رجوع')))return;
   S.game=newGame(mode,level,first);save();(replace?swap:go)('game',{});
 }
+let ended=null; // آخر لعبة خلصت: عشان المراجعة ما تضيع إذا طلعت للإعدادات ورجعت
 SCREENS.game=()=>{
-  const G=S.game;if(!G){queueMicrotask(back);return{}}
+  const G=S.game||ended;if(!G){queueMicrotask(back);return{}}
   const bot=G.mode==='bot',foe=bot?'البوت':'الخصم';
   let b=parse(START),side=G.first,over=null,alive=true,thinking=false,states=[],seen={};
   const push=()=>{states.push({b,side});const k=key(b,side);seen[k]=(seen[k]||0)+1};
@@ -28,7 +29,7 @@ SCREENS.game=()=>{
   const picker=new Picker({board,side:1,base:()=>({last:lastSq()}),onMove:m=>commit(m),
     before:m=>bot&&S.set.warn?warn(m):true,
     onBad:()=>{const L=picker.legal;if(L[0]?.caps.length)toast('لازم تاكل بالحبة المحددة',app,!bot&&side===-1)}});
-  const hint=new Hint({board,panel:$('#panel'),foe,get:()=>({b,side,hist:states.slice(0,-1).slice(-60),game:G.id}),onClose:()=>{panel(false);board.set(b);strips();picker.draw()}});
+  const hint=new Hint({board,panel:$('#panel'),foe,get:()=>({b,side,hist:states.slice(0,-1).slice(-60),game:G.id}),onClose:()=>{panel(false);board.set(b);strips();if(thinking||over)board.mark({last:lastSq()});else picker.draw()}});
   const panel=on=>app.classList.toggle('pan',on);
   function tap(q){if(over||thinking)return;if(hint.on&&hint.view>0){hint.setView(0);return}if(app.classList.contains('pan')&&!hint.on)return;if(!bot)picker.side=side;picker.tap(q)}
   const must=()=>{const l=picker.legal;return!over&&!thinking&&l[0]?.caps.length?`<span class="turn red">${ic('warn',17)}لازم تاكل ${pieces(l[0].caps.length)}</span>`:''};
@@ -53,16 +54,16 @@ SCREENS.game=()=>{
     try{r=await main.ask('move',{b,side,hist:states.slice(0,-1).slice(-60),level:G.level,ply:n,game:id})}catch(e){r={move:legalMoves(b,side)[0]}}
     if(!alive||r.cancelled||n!==mv.length||!thinking)return;const m=legalMoves(b,side).find(x=>x.path.join()===r.move.path.join())||legalMoves(b,side)[0];
     const d=420-(Date.now()-t);if(d>0)await wait(d);if(!alive||n!==mv.length||!thinking)return;
-    board.mark({});await playMove(board,b,m);if(!alive||n!==mv.length)return;commit(m)}
+    if(hint.on&&hint.view){hint.view=0;board.set(b);board.arrows()}board.mark({});await playMove(board,b,m);if(!alive||n!==mv.length)return;commit(m)}
   function commit(m){
-    const who=side;b=applyMove(b,m);side=-side;mv.push(m);G.moves.push(m.path);push();save();
+    const who=side,from=b;b=applyMove(b,m);say(moveText(bot?who===1?'إنت':'البوت':who===1?'الأزرق':'الأحمر',from,m));side=-side;mv.push(m);G.moves.push(m.path);push();save();
     const h=hint.on;if(h&&hint.mode!=='show')hint.close();
     next();if(h&&hint.on&&!over){hint.follow(m,who);if(!hint.on)panel(false)}
   }
   // تنبيه قبل الغلطة
   async function warn(m){
-    if(picker.legal.length<2||hint.on)return true;let j;try{j=await Promise.race([aux.ask('judge',{b,side,move:m,hist:states.slice(0,-1).slice(-60),game:G.id,opt:{nodes:50000,time:700}}),wait(2500)])}catch{}
-    if(!alive||!j||!j.line||j.loss<80)return true;const w=wrong(b,side,m,j.line,j.best,j.bestLine,'البوت');if(!w.shots)return true;
+    if(picker.legal.length<2||hint.on)return true;board.mark({last:[m.from,m.to]});let j;/* رد فوري على اللمسة وقت الفحص */try{j=await Promise.race([aux.ask('judge',{b,side,move:m,hist:states.slice(0,-1).slice(-60),game:G.id,opt:{nodes:50000,time:700}}),wait(2500)])}catch{}
+    if(!alive)return false;if(!j||!j.line||j.loss<80)return true;const w=wrong(b,side,m,j.line,j.best,j.bestLine,'البوت');if(!w.shots)return true;
     const nb=applyMove(b,m);board.set(nb);board.mark({last:[m.from,m.to]});let s=-side;
     board.arrows(j.line.slice(0,w.shots).map(x=>{const a={p:x.path,col:s===1?COL.me:COL.op,dash:s!==1};s=-s;return a}),{x:j.line[0]?.caps||[]});play('bad');
     panel(true);$('#panel').innerHTML=`<h2 class="rd">${ic('warn',28)}متأكد؟</h2><p class="big">${w.t}. ${w.s}.</p><div class="row">${btn('wNo','ارجع','undo','p')}${btn('wYes','العبها')}</div><p class="mut">تطفيه من الإعدادات</p>`;
@@ -70,8 +71,8 @@ SCREENS.game=()=>{
   }
   let ans=null;
   async function end(){
-    if(hint.on)hint.close();const w=over.winner;S.game=null;if(bot){const r=record(G.level);r[w===1?'w':w===0?'d':'l']++}save();
-    play(w===0?'draw':bot&&w===-1?'lose':'win');buzz(w===1||!bot?[40,60,40,60,120]:80);await wait(900);if(!alive)return;
+    if(hint.on)hint.close();const w=over.winner,first=!G.done;S.game=null;ended=G;if(first){G.done=1;if(bot){const r=record(G.level);r[w===1?'w':w===0?'d':'l']++}save();
+    play(w===0?'draw':bot&&w===-1?'lose':'win');buzz(w===1||!bot?[40,60,40,60,120]:80);await wait(900);if(!alive)return}
     const t=w===0?'تعادل':bot?(w===1?'فزت!':'خسرت'):w===1?'فاز الأزرق!':'فاز الأحمر!';
     const y={pieces:w===1&&bot?'أكلت كل حبات البوت':'خلصت كل الحبات',blocked:w===1&&bot?'البوت ما بقت له ولا حركة':bot?'ما بقت لك ولا حركة':'ما بقت للثاني ولا حركة',one:'بقت حبة ضد حبة، وما أحد يقدر ياكل على طول',repeat:'تكرر نفس الوضع ٣ مرات'}[over.why];
     const r=bot?record(G.level):null;
@@ -85,8 +86,8 @@ SCREENS.game=()=>{
       if(thinking){main.stop();thinking=false}
       let n=mv.length-1;if(bot)while(n>0&&states[n].side!==1)n--;if(bot&&states[n].side!==1)return toast('هذي أول حركة'),next();
       G.moves.length=n;mv=rebuild();save();board.set(b);board.arrows();next()},
-    async new(){if(mv.length>1&&!over&&!(await ask('لعبة جديدة؟','لعبتك الحالية بتروح.','ابدأ جديدة','كمل لعبتي')))return;main.stop();S.game=null;save();if(bot)swap('levels');else{S.game=newGame('two',0,1);save();swap('game')}},
-    again(){if(bot)swap('levels');else{S.game=newGame('two',0,1);save();swap('game')}},
+    async new(){ended=null;if(mv.length>1&&!over&&!(await ask('لعبة جديدة؟','لعبتك الحالية بتروح.','ابدأ جديدة','كمل لعبتي')))return;main.stop();S.game=null;save();if(bot)swap('levels');else{S.game=newGame('two',0,1);save();swap('game')}},
+    again(){ended=null;if(bot)swap('levels');else{S.game=newGame('two',0,1);save();swap('game')}},
     review(){go('review',{moves:mv,first:G.first,level:G.level})}
   };
   board.set(b);next();

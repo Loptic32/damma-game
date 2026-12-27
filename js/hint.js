@@ -16,13 +16,14 @@ export class Hint{
     this.html(`<div class="sh"><h2>كم حركة لك تبي تشوف؟</h2><button class="ib0" data-a="hClose" aria-label="سكر">${ic('x')}</button></div><div class="ns">${[1,2,3,4,5,6].map(i=>`<button data-a="hN" data-v="${i}" class="${i===n?'s':''}">${ar(i)}</button>`).join('')}</div><div class="fl">${chain.map(c=>`<i class="${c?'me':'op'}">${chain.length>7?'':c?'حركتك':'رده'}</i>`).join('')}</div>${btn('hGo','احسب','bulb','p')}`)}
   setN(n){S.hintN=+n;save();this.pick()}
   async calc(again=false){
-    this.mode='think';const {b,side,hist,game}=this.get(),plies=S.hintN*2-(side===1?1:0),t0=Date.now();this.base={b,side};this.view=0;
+    this.mode='think';const {b,side,hist,game}=this.get(),plies=S.hintN*2-(side===1?1:0),t0=Date.now();this.base={b,side};this.view=0;this.board.set(b);this.board.arrows();
     this.html(`${again?`<div class="note">${ic('new',22)}<span>${this.foe} لعب غير المتوقع، فأحسبها لك من جديد</span></div>`:''}<div class="think"><b>يفكر بأقوى مستوى</b><span id="tsec">٠</span><p>ثواني من ١٠</p></div>${btn('hStop','أوقف وعطني اللي لقيته','x')}`);
     const el=this.panel.querySelector('#tsec'),iv=setInterval(()=>{el.textContent=ar(Math.min(10,Math.round((Date.now()-t0)/1000)))},250);
     try{const r=await main.ask('hint',{b,side,hist,game,plies,ms:9200},p=>{if(this.mode==='think'&&p.line.length)this.draw(p.line,b,side)});
       if(!this.on||this.mode!=='think')return;
       if(!r.line||!r.line.length){this.close();return}
       this.line=r.line;this.mode='show';this.again=again;this.show()}
+    catch{if(this.on)this.close()}
     finally{clearInterval(iv)}
   }
   stop(){main.stop()}

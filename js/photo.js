@@ -4,14 +4,14 @@ import {SCREENS,$,app,bar,btn,toast,back} from './ui.js';
 import {homography,mapPt} from './vision.js';
 import {format} from './rules.js';import {S,save} from './store.js';
 SCREENS.photo=()=>{
-  let q=null,img=null,k=1,mine=S.mineLight??1,alive=true,w=null,busy=false;
+  let q=null,img=null,k=1,mine=S.mineLight??1,alive=true,w=null,busy=false,turned=0;
   const start=()=>{app.innerHTML=`${bar('صوّر لوحتك')}<main class="list"><div class="gap"></div><section class="card"><h2>صوّر اللعبة اللي قدامك</h2><ul class="tips"><li>خل الموبايل فوق اللوحة قد ما تقدر، مو من الجنب.</li><li>لازم تبين اللوحة كلها بأركانها الأربعة.</li><li>صور من جهتك إنت، عشان حباتك تطلع تحت.</li><li>ابعد عن الظل القوي واللمعة.</li></ul><div class="ph2">${lab('cam','صوّر الحين',1)}${lab('img','من الصور',0)}</div><p class="mut">الصورة ما تطلع من موبايلك.</p></section></main>`;
     app.querySelectorAll('input[type=file]').forEach(i=>i.onchange=()=>i.files[0]&&open(i.files[0]))};
   const lab=(i,t,c)=>`<label class="bt ${c?'p':''}">${ic(i,24)}<span>${t}</span><input type="file" accept="image/*" ${c?'capture="environment"':''} hidden></label>`;
   async function open(f){
     let bm;try{bm=await createImageBitmap(f,{imageOrientation:'from-image'})}catch{return toast('ما قدرت أفتح هالصورة')}if(!alive)return;
     k=Math.min(1,1300/Math.max(bm.width,bm.height));const c=document.createElement('canvas');c.width=Math.round(bm.width*k);c.height=Math.round(bm.height*k);const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(bm,0,0,c.width,c.height);bm.close?.();
-    img=x.getImageData(0,0,c.width,c.height);const W=c.width,H=c.height,a=Math.min(W,H)*.4;q=[[W/2-a,H/2-a],[W/2+a,H/2-a],[W/2+a,H/2+a],[W/2-a,H/2+a]];
+    img=x.getImageData(0,0,c.width,c.height);turned=0;const W=c.width,H=c.height,a=Math.min(W,H)*.4;q=[[W/2-a,H/2-a],[W/2+a,H/2-a],[W/2+a,H/2+a],[W/2-a,H/2+a]];
     app.innerHTML=`${bar('حدد أركان اللوحة')}<main class="shoot"><div class="pic" id="pic"></div></main><div class="pc2"><p id="ph">أدور اللوحة بالصورة...</p><div class="tn"><b>حباتك</b><div class="sg"><button data-a="mn" data-v="1">الفاتحة</button><button data-a="mn" data-v="-1">الغامقة</button></div><button class="cl" data-a="rot">${ic('rot',19)}لف</button></div><div class="row btns">${btn('read','اقرا اللوحة','ok','p')}</div></div>`;
     c.className='shotc';$('#pic').append(c);const ov=document.createElementNS('http://www.w3.org/2000/svg','svg');ov.setAttribute('viewBox',`0 0 ${W} ${H}`);ov.setAttribute('class','quad');$('#pic').append(ov);const lp=document.createElement('canvas');lp.className='loupe';lp.width=lp.height=120;lp.hidden=true;$('#pic').append(lp);
     const fit=()=>{const m=$('.shoot');if(!m)return;const s=Math.min(m.clientWidth/W,m.clientHeight/H);const p=$('#pic');p.style.width=W*s+'px';p.style.height=H*s+'px'};fit();onresize=fit;
@@ -25,7 +25,7 @@ SCREENS.photo=()=>{
     ov.onpointermove=move;ov.onpointerup=ov.onpointercancel=()=>{drag=-1;lp.hidden=true;draw()};
     draw();side();on.draw=draw;
     w?.terminate();w=new Worker(new URL('./vision-worker.js',import.meta.url),{type:'module'});
-    w.onmessage=({data:d})=>{if(!alive)return;if(d.type==='guess'){const t=$('#ph');if(!touched){q=d.q.map(p=>[Math.max(0,Math.min(W-1,p[0])),Math.max(0,Math.min(H-1,p[1]))]);draw()}if(t)t.textContent='إذا الخطوط مو على اللوحة بالضبط، اسحب الدواير الصفرا لأركانها.'}else done(d)};
+    w.onmessage=({data:d})=>{if(!alive)return;if(d.type==='guess'){const t=$('#ph');if(!touched){q=d.q.map(p=>[Math.max(0,Math.min(W-1,p[0])),Math.max(0,Math.min(H-1,p[1]))]);for(let i=0;i<turned%4;i++)q=[q[3],q[0],q[1],q[2]];draw()}if(t)t.textContent='إذا الخطوط مو على اللوحة بالضبط، اسحب الدواير الصفرا لأركانها.'}else done(d)};
     w.onerror=()=>{busy=false;toast('صار خلل بالقراءة، جرب صورة ثانية')};
     w.postMessage({type:'guess',img});
   }
@@ -37,7 +37,7 @@ SCREENS.photo=()=>{
     S.mineLight=mine;S.setup={pos:format(b),side:1,photo:{ask,img:c.toDataURL('image/jpeg',.8)}};save();
     if(!n[1]&&!n[-1])toast('ما لقيت حبات. تأكد من الأركان');back();
   }
-  const on={mn(v){mine=+v;side()},rot(){if(!q)return;q=[q[3],q[0],q[1],q[2]];on.draw()},read(){if(busy||!q)return;busy=true;$('#ph').textContent='يقرا الحبات...';w.postMessage({type:'read',q})}};
+  const on={mn(v){mine=+v;side()},rot(){if(!q)return;turned++;q=[q[3],q[0],q[1],q[2]];on.draw()},read(){if(busy||!q)return;busy=true;$('#ph').textContent='يقرا الحبات...';w.postMessage({type:'read',q})}};
   start();
   return{on,leave(){alive=false;w?.terminate();onresize=null}};
 };

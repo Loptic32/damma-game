@@ -9,7 +9,7 @@ const threats=(b,side)=>{const m=legalMoves(b,side);return m[0]?.caps.length?m:[
 // line: الحركات المتوقعة بعد m (تبدأ برد الخصم)
 export function why(b,side,m,line=[],foe='البوت'){
   const n=applyMove(b,m),opp=-side,ms=legalMoves(b,side),rep=legalMoves(n,opp),forced=rep[0]?.caps.length||0;
-  const r1=line[0]||(forced?rep[0]:undefined),m2=line[1],king=Math.abs(b[m.from])===2,k=m.caps.length;
+  const r1=line[0]||(forced?rep[0]:undefined),back1=r1&&!line[1]?legalMoves(applyMove(n,r1),side):[],m2=line[1]||(back1[0]?.caps.length?back1[0]:undefined),king=Math.abs(b[m.from])===2,k=m.caps.length;
   const back=8*side,toLast=Math.abs(row(m.to)-lastRow(side));
   const tookKing=(bd,mv)=>mv.caps.some(c=>Math.abs(bd[c])===2);
   if(!count(n,opp))return{t:'كل آخر حبة',s:'وتفوز باللعبة'};
@@ -30,7 +30,7 @@ export function why(b,side,m,line=[],foe='البوت'){
     let mine=0,his=0,x=n,s=opp;for(const q of line.slice(0,6)){if(s===side)mine+=q.caps.length;else his+=q.caps.length;x=applyMove(x,q);s=-s}
     if(mine>his)return{t:'ضحّ الحين',s:`${foe} مجبور ياكل، وتردها أكثر بالحركات الجاية`};
     if(ms.length===1)return{t:'العب هذي',s:'ما عندك حركة غيرها'};
-    return{t:'أقل خسارة',s:'بتخسر، بس باقي الحركات أسوأ'};
+    return line.length>1&&his>mine?{t:'أقل خسارة',s:'بتخسر، بس باقي الحركات أسوأ'}:{t:'خله ياكل',s:`${foe} مجبور ياكل، ومكان حبته يتغير`};
   }
   if(m2&&promotes(applyMove(n,r1),m2))return{t:'قرّبها من آخر صف',s:'الحركة الجاية تصير شيخ'};
   const before=threats(b,opp);

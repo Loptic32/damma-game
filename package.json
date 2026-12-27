@@ -1,1 +1,1 @@
-{"name":"dama","private":true,"type":"module","scripts":{"test":"node tests/rules.test.js && node tests/picker.test.js && node tests/lessons.test.js"}}
+{"name":"dama","private":true,"type":"module","scripts":{"test":"node tests/rules.test.js && node tests/picker.test.js && node tests/train.test.js"}}

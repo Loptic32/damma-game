@@ -1,6 +1,6 @@
 // الحفظ على الموبايل: localStorage، ونسخة ثانية بـ IndexedDB
 const K='dama-v1';
-const DEF={v:1,days:{},lessons:{},rec:{},game:null,setup:null,hintN:3,level:1,first:'me',set:{sound:true,vib:true,warn:false,scale:false,theme:'auto'},stamp:0};
+const DEF={v:1,days:{},train:{},rec:{},game:null,setup:null,hintN:3,level:1,first:'me',set:{sound:true,vib:true,warn:false,scale:false,theme:'auto'},stamp:0};
 const deep=(a,b)=>{const o={...a};for(const k in b)o[k]=b[k]&&typeof b[k]==='object'&&!Array.isArray(b[k])&&a[k]&&typeof a[k]==='object'?deep(a[k],b[k]):b[k];return o};
 export let S=structuredClone(DEF);
 const db=()=>new Promise((ok,no)=>{const r=indexedDB.open(K,1);r.onupgradeneeded=()=>r.result.createObjectStore('s');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
@@ -9,7 +9,7 @@ const idbPut=async v=>{const d=await db();return new Promise((ok,no)=>{const t=d
 export async function load(){
   let a=null,b=null;try{a=JSON.parse(localStorage.getItem(K))}catch{}
   try{b=await Promise.race([idbGet(),new Promise(r=>setTimeout(()=>r(null),1500))]);if(typeof b==='string')b=JSON.parse(b)}catch{}
-  const best=!a?b:!b?a:(b.stamp>a.stamp?b:a);if(best)S=deep(DEF,best);
+  const best=!a?b:!b?a:(b.stamp>a.stamp?b:a);if(best){S=deep(DEF,best);delete S.lessons}
   try{navigator.storage?.persist?.()}catch{}
   return S;
 }

@@ -3,18 +3,18 @@ import {ic,fig,scene,spriteCSS} from './art.js';
 import {SCREENS,$,app,bar,gear,btn,go,boot,swap} from './ui.js';
 import {S,load,save,initTime,today,weekDays,sum,streak,GOAL,onTime,record} from './store.js';
 import {ar} from './explain.js';import {LEVELS} from './levels.js';
-import {startGame} from './game.js';import {nextLesson,minText} from './learn.js';import './setup.js';
+import {startGame} from './game.js';import {nextUnit,minText} from './learn.js';import './setup.js';
 import {parse,START,legalMoves,applyMove} from './rules.js';import {Board} from './board.js';
 const m$=s=>Math.floor(s/60);
 const dur=s=>{const m=m$(s);if(!m)return s>=1?'أقل من د':'—';const h=Math.floor(m/60);return h?`${ar(h)} س${m%60?` ${ar(m%60)} د`:''}`:`${ar(m)} د`};
 const days=n=>n===1?'يوم واحد':n===2?'يومين متتاليين':n<=10?`${ar(n)} أيام متتالية`:`${ar(n)} يوم متتالي`;
 SCREENS.home=()=>{
-  const nl=nextLesson(),k=streak(),t=today().learn,G=S.game&&S.game.moves.length?S.game:null;
+  const nu=nextUnit(),k=streak(),t=today().learn,G=S.game&&S.game.moves.length?S.game:null;
   const md=(a,i,t,s,c='')=>`<button class="md ${c}" data-a="${a}"><span class="mi">${ic(i,27)}</span><span class="mt"><b>${t}</b><span>${s}</span></span></button>`;
   app.innerHTML=`<header class="tb">${k?`<span class="tp">${ic('flame',19)}<b>${days(k)}</b></span>`:''}<span class="sp1"></span>${gear}</header>
   <main class="home"><div class="hero"><h1 class="ttl">داما</h1><div class="cast"><span>${fig(-1,74)}</span><span class="k">${fig(-2,82)}</span><span class="k">${fig(2,82)}</span><span>${fig(1,74)}</span></div></div>
   <button class="bx" data-a="go:stats"><span class="rw"><b>${t<60?'ابدأ تعليم اليوم':`صارلك ${minText(m$(t))} تعليم اليوم`}</b>${ic('next',20)}</span><span class="pb"><i style="width:${Math.min(100,t/GOAL*100)}%"></i></span></button>
-  ${md('go:learn','book','تعلّم',`الدرس ${ar(nl.id)}: ${nl.t}`,'p')}
+  ${md('go:learn','book','تعلّم',nu.t,'p')}
   <div class="g2">${md('go:levels','bot','ضد البوت','١٠ مستويات')}${md('two','two','لاعبين','نفس الموبايل')}</div>
   <div class="g2">${G?md('go:game','play','كمل لعبتك',G.mode==='bot'?`مستوى ${ar(G.level)}`:'لاعبين'):''}${md('go:setup','cam','ركّب وضع','أو صوّر لوحتك')}</div></main>`;
   return{on:{two(){startGame('two',0,1)}}};

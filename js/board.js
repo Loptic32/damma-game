@@ -2,21 +2,26 @@
 import {boardBase,cls,W,H,BW,BH,OX,OY,star$} from './art.js';
 import {ar} from './explain.js';
 import {promotes} from './rules.js';
+import {squareText} from './speak.js';
 const X=c=>OX+c*W+W/2,Y=r=>OY+r*H+H/2+1;
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 export const COL={me:'#1552D8',op:'#E5202B',grey:'#5b5560',good:'#0E8F43'};
 export class Board{
   constructor(host,onTap){
     this.el=document.createElement('div');this.el.className='board';this.el.dir='ltr';
-    this.el.innerHTML=boardBase()+`<div class="hl"></div><div class="pcs"></div><svg class="ov" viewBox="0 0 ${BW} ${BH}"></svg>`;
+    this.el.innerHTML=boardBase()+`<div class="hl"></div><div class="pcs"></div><svg class="ov" viewBox="0 0 ${BW} ${BH}" aria-hidden="true"></svg><div class="sq" role="group" aria-label="اللوحة">${Array.from({length:64},(_,i)=>`<button type="button" data-q="${i}" tabindex="${i===43?0:-1}"></button>`).join('')}</div>`;
     host.replaceChildren(this.el);this.hl=this.el.querySelector('.hl');this.pl=this.el.querySelector('.pcs');this.ov=this.el.querySelector('.ov');
     this.at=new Map();this.b=new Int8Array(64);this.token=0;
-    this.el.addEventListener('click',e=>{const q=this.sqAt(e.clientX,e.clientY);if(q>=0&&onTap)onTap(q)});
+    this.sq=[...this.el.querySelectorAll('.sq button')];if(!onTap)this.sq.forEach(x=>x.tabIndex=-1);
+    this.el.addEventListener('click',e=>{const t=e.target.closest?.('.sq button'),q=t?+t.dataset.q:this.sqAt(e.clientX,e.clientY);if(q>=0&&onTap)onTap(q)});
+    // الأسهم بالكيبورد تنقل بين الخانات
+    this.el.addEventListener('keydown',e=>{const t=e.target.closest?.('.sq button'),d={ArrowUp:-8,ArrowDown:8,ArrowLeft:-1,ArrowRight:1}[e.key];if(!t||!d)return;const i=+t.dataset.q,j=i+d;if(j<0||j>63||(Math.abs(d)===1&&(i>>3)!==(j>>3)))return;e.preventDefault();t.tabIndex=-1;this.sq[j].tabIndex=0;this.sq[j].focus()});
   }
   sqAt(x,y){const r=this.el.getBoundingClientRect(),u=r.width/BW,c=Math.floor(((x-r.left)/u-OX)/W),w=Math.floor(((y-r.top)/u-OY)/H);return c<0||c>7||w<0||w>7?-1:w*8+c}
   place(el,q){el.style.setProperty('--c',q&7);el.style.setProperty('--r',q>>3);el.style.zIndex=(q>>3)+1}
   make(p,q){const e=document.createElement('i');e.className='pc s-'+cls(p);this.place(e,q);this.pl.append(e);this.at.set(q,e);return e}
-  set(b){this.token++;this.pl.replaceChildren();this.at.clear();this.b=b.slice();for(let i=0;i<64;i++)if(b[i])this.make(b[i],i)}
+  set(b){this.token++;this.pl.replaceChildren();this.at.clear();this.b=b.slice();for(let i=0;i<64;i++)if(b[i])this.make(b[i],i);this.label()}
+  label(d=this.lb||{}){this.lb=d;for(let i=0;i<64;i++){const t=squareText(this.b,i)+((d.dots||[]).includes(i)?'، تقدر تروح لها':'')+(d.sel===i?'، مختارة':'')+((d.must||[]).includes(i)?'، لازم تاكل':'');if(this.sq[i].t!==t){this.sq[i].t=t;this.sq[i].setAttribute('aria-label',t)}}}
   // حركة ناعمة. كل أكلة تنشال وقتها
   async move(m,{fast=false,onHop=null}={}){
     const t=++this.token,b=this.b,e=this.at.get(m.from),p=b[m.from];if(!e)return;
@@ -33,6 +38,7 @@ export class Board{
     }
     if(t!==this.token)return;
     e.classList.remove('mv');this.place(e,m.to);this.at.set(m.to,e);b[m.to]=p;
+    this.label();
     if(crown){b[m.to]=p*2;e.className='pc s-'+cls(p*2)+' crown';setTimeout(()=>e.classList.remove('crown'),600)}
   }
   // نص حركة: أول خطوة من أكل متتالي يختاره اللاعب خانة خانة
@@ -41,7 +47,7 @@ export class Board{
   mark({last=[],sel=-1,dots=[],must=[],ask=[],star=-1,good=[]}={}){
     const d=(q,c,h='')=>`<i class="${c}" style="--c:${q&7};--r:${q>>3}">${h}</i>`;
     this.hl.innerHTML=last.map(q=>d(q,'h-last')).join('')+good.map(q=>d(q,'h-good')).join('')+ask.map(q=>d(q,'h-ask')).join('')+must.map(q=>d(q,'h-must')).join('')+(sel>=0?d(sel,'h-sel'):'')+(star>=0?d(star,'h-star',star$):'')+dots.map(q=>d(q,'h-dot','<b></b>')).join('');
-    this.el.classList.toggle('dotted',dots.length>0);
+    this.el.classList.toggle('dotted',dots.length>0);this.label({dots,sel,must});
   }
   arrows(list=[],{x=[],no=[]}={}){
     let g='';const bd=[];
