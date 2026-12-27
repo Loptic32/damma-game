@@ -116,3 +116,4 @@ main{flex:1;min-height:0;display:flex;flex-direction:column}
 .pc2{flex:none}.pc2 p{margin:6px 12px 0;padding:6px 12px;font-size:15px;text-align:center;font-weight:500;min-height:53px;background:var(--tray);border:2.5px solid var(--ol);border-radius:14px;display:grid;place-items:center}
 @media(max-height:600px){.les{--rest:calc(56px + var(--gap) + 302px)}}
 .les+.btns .bt.v,.les+.btns .bt.v:first-child{flex:0 0 86px;font-weight:700}
+@media(max-width:345px){.pk{gap:2px;padding:0 5px}.pk button{min-width:24px;border-width:2px}}
