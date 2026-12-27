@@ -1,4 +1,5 @@
 // الحفظ على الموبايل: localStorage، ونسخة ثانية بـ IndexedDB
+import {OLD} from './old-items.js';
 const K='dama-v1';
 const DEF={v:1,days:{},train:{},miss:{},rec:{},game:null,setup:null,hintN:3,level:1,first:'me',set:{sound:true,vib:true,warn:false,scale:false,theme:'auto'},stamp:0};
 const deep=(a,b)=>{const o={...a};for(const k in b)o[k]=b[k]&&typeof b[k]==='object'&&!Array.isArray(b[k])&&a[k]&&typeof a[k]==='object'?deep(a[k],b[k]):b[k];return o};
@@ -6,10 +7,14 @@ export let S=structuredClone(DEF);
 const db=()=>new Promise((ok,no)=>{const r=indexedDB.open(K,1);r.onupgradeneeded=()=>r.result.createObjectStore('s');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
 const idbGet=async()=>{const d=await db();return new Promise((ok,no)=>{const q=d.transaction('s').objectStore('s').get('all');q.onsuccess=()=>{d.close();ok(q.result)};q.onerror=()=>no(q.error)})};
 const idbPut=async v=>{const d=await db();return new Promise((ok,no)=>{const t=d.transaction('s','readwrite');t.objectStore('s').put(v,'all');t.oncomplete=()=>{d.close();ok()};t.onerror=()=>no(t.error)})};
+// بصمة قصيرة للوضعية
+export const tag=p=>{let h=7;for(const c of p)h=(h*31+c.charCodeAt(0))|0;return'p'+(h>>>0).toString(36)};
+// تقدم أول نسخة (i0، i1...) ينتقل للتمرين نفسه إذا للحين موجود
+function migrate(){for(const [id,t] of Object.entries(S.train)){const o=OLD[id]?.split(',')||[];for(const k of Object.keys(t))if(/^i\d+$/.test(k)){const h=o[+k.slice(1)];if(h)t['p'+h]=1;delete t[k]}}}
 export async function load(){
   let a=null,b=null;try{a=JSON.parse(localStorage.getItem(K))}catch{}
   try{b=await Promise.race([idbGet(),new Promise(r=>setTimeout(()=>r(null),1500))]);if(typeof b==='string')b=JSON.parse(b)}catch{}
-  const best=!a?b:!b?a:(b.stamp>a.stamp?b:a);if(best){S=deep(DEF,best);delete S.lessons}
+  const best=!a?b:!b?a:(b.stamp>a.stamp?b:a);if(best){S=deep(DEF,best);delete S.lessons;migrate()}
   try{navigator.storage?.persist?.()}catch{}
   return S;
 }

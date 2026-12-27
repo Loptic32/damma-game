@@ -1,5 +1,5 @@
 // يبني js/train-data.js: وحدات التعليم من بيانات المحرك (data/*.json) والشرح المكتوب هني
-import fs from 'node:fs';import {parse,START,format,legalMoves,applyMove,result,count,promotes} from '../js/rules.js';import {sq} from './openings.js';
+import fs from 'node:fs';import {parse,START,format,legalMoves,applyMove,result,count,promotes} from '../js/rules.js';import {sq} from './openings.js';import {tally,trim} from './shape.js';
 const D=JSON.parse(fs.readFileSync(new URL('./data/train-raw.json',import.meta.url)));
 const nums=c=>c.split('-').map(Number),find=(b,s,c)=>legalMoves(b,s).find(m=>m.path.join('-')===c);const g=(f,t)=>sq(f)+'-'+sq(t);
 const ham=(a,b)=>[...a].filter((c,i)=>c!==b[i]).length;const used=[];
@@ -7,14 +7,13 @@ const AR=n=>String(n).replace(/\d/g,d=>'٠١٢٣٤٥٦٧٨٩'[d]);
 // يختار تمارين متنوعة من الأسهل للأصعب
 function pick(list,n,min=9){const out=[];for(const d of list){if(out.length>=n)break;if(used.some(p=>ham(p,d.pos)<min))continue;out.push(d);used.push(d.pos)}return out}
 const slim=d=>({pos:d.pos,...(d.last?{last:d.last}:{}),steps:d.steps.map(s=>({ok:s.ok,best:s.best,...(s.reply?{reply:s.reply}:{})})).map((s,i,a)=>i===a.length-1?{ok:s.ok,best:s.best}:s),...(d.me?{me:d.me}:{}),...(d.he?{he:d.he}:{}),...(d.cr?{cr:1}:{}),...(d.win?{win:1}:{}),...(d.h?{h:d.h}:{}),...(d.t?{t:d.t}:{})});
-// نحسب المأكول لآخر حركة لي بس
-function tally(d){let b=parse(d.pos),me=0,he=0,cr=false;d.steps.forEach((s,i)=>{const m=find(b,1,s.best);me+=m.caps.length;cr=cr||promotes(b,m);b=applyMove(b,m);if(i<d.steps.length-1){const r=find(b,-1,s.reply);he+=r.caps.length;b=applyMove(b,r)}});return{...d,me,he,cr,win:!!result(b,-1)&&result(b,-1).winner===1}}
-// نقص الخطوات اللي بعد ما تخلص الضربة
-function trim(d){let b=parse(d.pos),bal=0,best=0,cut=1,crown=false;d.steps.forEach((s,i)=>{const m=find(b,1,s.best);bal+=m.caps.length;if(promotes(b,m)&&!crown){crown=true;bal+=2}b=applyMove(b,m);if(bal>best){best=bal;cut=i+1}if(s.reply){const r=find(b,-1,s.reply);if(r){bal-=r.caps.length;b=applyMove(b,r)}}});return tally({...d,steps:d.steps.slice(0,cut)})}
 // اللي ما نجح بالفحص الأعمق (tests/train.test.js) ينشال
 const SK=new URL('./data/skip.txt',import.meta.url),skip=new Set(fs.existsSync(SK)?fs.readFileSync(SK,'utf8').split('\n').filter(Boolean):[]);
 const okp=d=>!skip.has(d.pos);
-const G=D.games.filter(okp).map(trim),O=D.open.filter(okp).map(trim),kings=d=>[...d.pos].filter(c=>c==='W'||c==='B').length,net=d=>d.me-d.he;
+// المكسب لازم يبقى بعد ١٦ حركة من أقوى لعب للطرفين (tools/durable.js). gain: تطلع أقوى. hold: ما تخسر
+const DU=new Map(JSON.parse(fs.readFileSync(new URL('./data/durable.json',import.meta.url))).map(r=>[r.pos,r]));
+const gain=d=>{const r=DU.get(d.pos);return!!r&&(r.win===1||r.win===null&&r.end>=d.me-d.he+(d.cr?2:0)&&r.last>=100&&r.score>=60)},hold=d=>{const r=DU.get(d.pos);return!!r&&(r.win===1||(r.win===0||r.last>=-60)&&r.end>=0)};
+const GA=D.games.filter(okp).map(trim),G=GA.filter(gain),GH=GA.filter(hold),O=D.open.filter(okp).map(trim).filter(gain),kings=d=>[...d.pos].filter(c=>c==='W'||c==='B').length,net=d=>d.me-d.he;
 const quiet=d=>!d.me&&!d.he;const byN=(a,b)=>a.steps.length-b.steps.length||a.n-b.n;
 // ============ الوحدات ============
 const RAW=new Map(D.games.map(d=>[d.pos,d]));const isTrade=d=>{const r=RAW.get(d.pos);return quiet(d)&&r&&r.me===r.he&&r.me>0&&r.steps.length>=2};
@@ -72,7 +71,7 @@ const tr=G.filter(d=>isTrade(d)&&!kings(d)).map(d=>({...two(d),safe:d.safe,n:d.n
 if(tx)add({id:'p3',sec:'plan',t:'متى تبدّل',sum:'وحدة بوحدة، بس الوضع بعدها لك',ask:'بدّل صح',
  idea:[{h:'التبديل مو تعادل',pos:tx.pos,ar:ar3(tx),demo:demo(tx),t:'قبل لا تبدّل اسأل: منو يلعب بعده؟ ووين بتوقف حبتي؟\nبدّل إذا تاخذ خانة أحسن أو إنت متقدم بالعدد. وإذا خسران، لا تستعجل.'}],
  items:pick(tr,7)});
-const df=G.filter(d=>calm(d)&&d.score<=60&&d.loss>=135&&kings(d)===0).sort((a,b)=>a.n-b.n);const dx=df.shift();used.push(dx.pos);
+const df=GH.filter(d=>calm(d)&&d.score<=60&&d.loss>=135&&kings(d)===0).sort((a,b)=>a.n-b.n);const dx=df.shift();used.push(dx.pos);
 add({id:'p4',sec:'plan',t:'الدفاع الوحيد',sum:'حركة وحدة بس تنقذك',ask:'وضعك صعب. لق الحركة اللي تنقذك',
  idea:[{h:'افحص أكلاته قبل لا تلعب',pos:dx.pos,ar:ar3(dx,1),t:'تحت الضغط، دور الحركة اللي ما تخسرك. لكل حركة: شوف كل أكلة يقدر عليها بعدها، ومنها تضحياته.\nهني كل الحركات أضعف بوضوح إلا هذي.'}],
  items:pick(df,8)});
@@ -94,7 +93,7 @@ const h3=G.filter(d=>d.pos.includes('W')&&(net(d)>=1)).sort((a,b)=>a.steps.lengt
 add({id:'h3',sec:'hit',t:'ضربات الشيخ',sum:'شيخك يحتاج خط مفتوح',ask:'جهز شيخك واضرب',
  idea:[{h:'افتح الخط أول',pos:h3x.pos,ar:ar3(h3x),demo:demo(h3x),t:'الشيخ يحتاج خانة فاضية ورا كل حبة. شغلك تحرك حباته لين يصير بينهم فراغ.\nوالشيخ نفسه يصلح طعم: إذا أكله، وين بيوقف؟'}],
  items:[...pick(h3.filter(d=>d.steps.length<=2),5),...pick(h3.filter(d=>d.steps.length>=3),5)]});
-const h4=G.filter(d=>d.pos.includes('B')&&!d.pos.includes('W')).sort((a,b)=>a.steps.length-b.steps.length||a.n-b.n),h4x=h4.find(d=>net(d)>=0&&d.steps.length>=1);if(h4x&&h4.length>=5){h4.splice(h4.indexOf(h4x),1);used.push(h4x.pos);
+const h4=GH.filter(d=>d.pos.includes('B')&&!d.pos.includes('W')).sort((a,b)=>a.steps.length-b.steps.length||a.n-b.n),h4x=h4.find(d=>net(d)>=0&&d.steps.length>=1);if(h4x&&h4.length>=5){h4.splice(h4.indexOf(h4x),1);used.push(h4x.pos);
 add({id:'h4',sec:'hit',t:'ضد شيخ الخصم',sum:'عنده شيخ وإنت لا. شلون تعيش وتصيده',ask:'هو عنده شيخ. شنو تلعب؟',
  idea:[{h:'الشيخ مجبور ياكل',pos:h4x.pos,ar:ar3(h4x),demo:demo(h4x),t:'عطه حبة توديه لمكان تقدر تاكله فيه.\nوإذا ما تقدر تصيده، خل حباتك ملاصقة: ما ينط فوق حبتين ورا بعض.'}],
  items:pick(h4,8)})}
@@ -122,7 +121,9 @@ const g8=G.filter(d=>d.n<=11&&(quiet(d)||net(d)>0)).sort((a,b)=>a.n-b.n),gx=g8.s
 add({id:'e5',sec:'end',t:'نهايات من مباريات',sum:'من ٤ إلى ١١ حبة على اللوحة',ask:'شنو أحسن حركة؟',
  idea:[{h:'احسب، لا تخمن',pos:gx.pos,ar:ar3(gx,1),t:'١. فيه أكلة إجبارية له؟\n٢. منو يوصل آخر صف أول؟\n٣. منو بتخلص حركاته؟'}],
  items:pick(g8,10)});
-const out=U.filter(u=>u.items.length>=3).map(u=>({...u,items:u.items.map(d=>d.exact?d:{...slim(d)})}));
+// نتيجة الفحص الأخير (tools/after.js): وين يوصل الوضع بعد التمرين، والتكملة
+const AFN=new URL('./data/after.json',import.meta.url),AF=fs.existsSync(AFN)?JSON.parse(fs.readFileSync(AFN)):{};const fin=d=>{const a=AF[d.pos+'|'+d.steps.length];return a?{...d,af:a.af,ln:a.ln}:d};
+const out=U.filter(u=>u.items.length>=3).map(u=>({...u,items:u.items.map(d=>fin(d.exact?d:slim(d)))}));
 fs.writeFileSync(new URL('../js/train-data.js',import.meta.url),'// ملف مولد من tools/build-train.js. كل الحلول مستخرجة ومفحوصة بالمحرك\nexport const SECTIONS='+JSON.stringify(S)+';\nexport const UNITS=[\n'+out.map(u=>JSON.stringify(u)).join(',\n')+'\n];\n');
 for(const u of U)console.log(u.id,u.t,'تمارين',u.items.length,'خطوات',u.items.map(i=>i.steps.length).join(''),'تدريب',(u.drills||[]).length);
 

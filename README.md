@@ -40,6 +40,7 @@
 
 - **الافتتاحيات:** كل خطة انلعبت ١٩٠ مباراة. إذا إنت تبدأ: الأطراف ٥٧٪ من النقاط، الوسط ٤٥٪.
 - **الاستراتيجيات والضربات:** وضعيات من مباريات، يغلط فيها بوت بمستوى ٥ والتحليل العميق يلقى حركة أقوى بوضوح.
+- **المكسب لازم يبقى:** كل تمرين ينلعب بعد حله ١٦ حركة وأكثر بأقوى لعب للطرفين (`tools/after.js`). إذا المكسب يروح، التمرين ينشال.
 - **النهايات:** حل كامل لكل أوضاع ٣ حبات بقوانين اللعبة (`tools/endgame.js`).
 
 ## الاختبار
@@ -48,7 +49,7 @@
 npm test                          # القوانين والتعليم واللمس
 node tests/tournament.js 10 14 2  # المستوى 10 ضد 9
 python3 -m http.server 8123       # وبعدها:
-node tests/e2e.cjs layout         # game two learn jump review time layout offline tools
+node tests/e2e.cjs layout         # game two learn jump cont review time layout offline tools
 node tests/vision.test.cjs 60     # دقة قراءة الصور
 ```
 
