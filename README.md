@@ -49,7 +49,7 @@
 npm test                          # القوانين والتعليم واللمس
 node tests/tournament.js 10 14 2  # المستوى 10 ضد 9
 python3 -m http.server 8123       # وبعدها:
-node tests/e2e.cjs layout         # game two learn jump cont review time layout offline tools
+node tests/e2e.cjs layout         # game two learn jump cont still review time layout offline tools
 node tests/vision.test.cjs 60     # دقة قراءة الصور
 ```
 

@@ -49,7 +49,9 @@ main{flex:1;min-height:0;display:flex;flex-direction:column}
 .sq{position:absolute;left:calc(var(--u)*8);top:calc(var(--u)*19);width:calc(var(--u)*336);height:calc(var(--u)*316);display:grid;grid-template-columns:repeat(8,1fr);z-index:45;pointer-events:none}.sq button{pointer-events:none}.sq button:focus-visible{outline:4px solid #1552D8;outline-offset:-4px;border-radius:8px;box-shadow:inset 0 0 0 6px #fff}
 .pc{height:calc(var(--u)*57);transform:translate(var(--x),calc(var(--y) - var(--u)*15.25));background:center/100% 100% no-repeat;pointer-events:none}
 .pc.mv{transition-property:transform;transition-timing-function:cubic-bezier(.35,.05,.3,1);will-change:transform}
-.pc.jump{animation:hop var(--jd) ease-in-out}@keyframes hop{50%{translate:0 calc(var(--u)*-13);scale:1.12}}
+.pc.jump{animation:hop var(--jd) ease-in-out}@keyframes hop{50%{translate:0 calc(var(--u)*-13)}}
+/* اللف والتكبير حول مكان الحبة نفسها، مو حول زاوية اللوحة */
+.pc.dead,.pc.crown{transform-origin:calc(50% + var(--x)) calc(50% + var(--y) - var(--u)*15.25)}
 .pc.dead{animation:dead .25s forwards}@keyframes dead{to{opacity:0;scale:.3;rotate:50deg}}
 .pc.crown{animation:crown .6s}@keyframes crown{35%{scale:1.5;translate:0 calc(var(--u)*-10)}}
 .pc.shake{animation:shk .35s}@keyframes shk{25%{translate:-4px 0}50%{translate:4px 0}75%{translate:-3px 0}}@keyframes fade{from{opacity:0}}
@@ -106,7 +108,7 @@ main{flex:1;min-height:0;display:flex;flex-direction:column}
 .tn{display:flex;gap:8px;align-items:center;padding:0 12px;margin:10px 0;font-size:15px}.tn>b{background:var(--tray);border:2.5px solid var(--ol);border-radius:13px;padding:9px 10px;white-space:nowrap}.cl{background:var(--card);color:var(--ink);border:2.5px solid var(--ol);border-radius:14px;height:48px;display:flex;align-items:center;gap:6px;padding:0 11px;font-weight:700;font-size:14.5px}#ed .row{margin-bottom:5px}
 /* نوافذ */
 .modal{position:fixed;inset:0;z-index:99;background:#0B1038CC;display:grid;place-items:center;padding:20px;animation:fade .15s}.box{background:var(--card);color:var(--ink);border:2.5px solid var(--ol);border-radius:20px;box-shadow:0 6px 0 var(--ol);padding:18px 16px 20px;max-width:360px;width:100%}.box p{font-size:16px;margin:6px 0 16px}.box .row{padding:0}
-.toast{position:fixed;left:50%;bottom:92px;transform:translateX(-50%);z-index:98;background:#2B1430;color:#fff;border:2px solid #fff;border-radius:16px;padding:9px 16px;font-weight:600;font-size:15px;width:max-content;max-width:min(330px,92vw);text-align:center;line-height:1.45;animation:fade .15s}.toast.flip{bottom:auto;top:92px;rotate:180deg}
+.toast{position:fixed;left:50%;bottom:92px;transform:translateX(-50%);z-index:98;background:#2B1430;color:#fff;border:2px solid #fff;border-radius:16px;padding:9px 16px;font-weight:600;font-size:15px;width:max-content;max-width:min(330px,92vw);text-align:center;line-height:1.45;animation:fade .15s}.toast.flip{bottom:auto;top:92px;rotate:180deg;transform:translateX(50%)}
 @media(max-width:345px){.cl .ic{display:none}.tn{gap:5px;padding:0 8px}.tn>b{padding:9px 7px;font-size:14px}.sg button{font-size:14.5px}#tx p{font-size:15px;line-height:1.45}}
 @media(max-height:660px){.s-game .bot .tr{display:none}.s-game .play{--rest:calc(56px + var(--gap) + 104px + 76px)}.bt{height:50px}.md{height:62px}.md.p{height:68px}.tr{height:28px}.pal button{height:70px}.pal .fig{scale:.85}.tn{margin:7px 0}.lvs{gap:7px}.bx{padding:7px 14px 10px}.s-game .play.two{--rest:236px}}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important}}
@@ -117,3 +119,5 @@ main{flex:1;min-height:0;display:flex;flex-direction:column}
 @media(max-height:600px){.les{--rest:calc(56px + var(--gap) + 302px)}}
 .les+.btns .bt.v,.les+.btns .bt.v:first-child{flex:0 0 86px;font-weight:700}
 @media(max-width:345px){.pk{gap:2px;padding:0 5px}.pk button{min-width:24px;border-width:2px}}
+/* ولا شي يقدر يعرّض الصفحة ويزحلقها */
+#app{overflow-x:clip}
