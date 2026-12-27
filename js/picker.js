@@ -4,7 +4,7 @@ import {promotes} from './rules.js';
 export class Picker{
   // o: {board, side, onMove(m), before(m)->Promise<bool>, onBad(q), base()->mark الأساسي, showMust}
   constructor(o){Object.assign(this,o);this.reset([],null)}
-  reset(legal,b){this.legal=legal;this.b=b;this.sel=-1;this.k=0;this.path=[];this.busy=false;this.draw()}
+  reset(legal,b){this.gen=(this.gen||0)+1;this.legal=legal;this.b=b;this.sel=-1;this.k=0;this.path=[];this.busy=false;this.draw()}
   cands(){return this.sel<0?[]:this.legal.filter(m=>m.from===this.sel&&this.path.every((q,i)=>m.path[i]===q))}
   dots(){const c=this.cands(),k=this.path.length;if(!c.length)return[];const same=c.every(m=>m.path.join()===c[0].path.join());if(same)return[c[0].to];
     const s=new Set(c.map(m=>m.path[k]));for(const m of c)if(c.filter(x=>x.to===m.to).length===1&&c.every(x=>x===m||!x.path.includes(m.to)))s.add(m.to);return[...s]}
@@ -24,10 +24,10 @@ export class Picker{
     if(!c.every(m=>upto(m)===upto(c[0])))return; // أكثر من طريق لنفس الخانة: خانة خانة
     const m=c[0];let idx=m.path.indexOf(q,k);const left=this.cands().filter(x=>x.path.slice(0,idx+1).join()===m.path.slice(0,idx+1).join());
     if(left.every(x=>x.path.join()===m.path.join()))idx=m.path.length-1;
-    this.busy=true;
-    if(k===1&&idx===m.path.length-1&&this.before&&!(await this.before(m))){this.busy=false;this.sel=-1;this.path=[];return this.draw()}
+    this.busy=true;const g=this.gen; // لو تغير الوضع والحبة تتحرك، الحركة تنلغي
+    if(k===1&&idx===m.path.length-1&&this.before){const go=await this.before(m);if(g!==this.gen)return;if(!go){this.busy=false;this.sel=-1;this.path=[];return this.draw()}}
     this.board.mark({...(this.base?.()||{})});this.board.arrows();
-    for(let i=k;i<=idx;i++)await this.board.hop(m,i,{onHop:(_,ate)=>{play(ate?'eat':'move');if(ate)buzz(25)}});
+    for(let i=k;i<=idx;i++){await this.board.hop(m,i,{onHop:(_,ate)=>{play(ate?'eat':'move');if(ate)buzz(25)}});if(g!==this.gen)return}
     this.path=m.path.slice(0,idx+1);
     if(idx===m.path.length-1){if(promotes(this.b,m)){play('king');buzz([30,40,60])}this.sel=-1;this.path=[];return this.onMove(m)}
     this.busy=false;this.draw();

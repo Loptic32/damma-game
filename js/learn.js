@@ -33,21 +33,25 @@ SCREENS.learn=()=>{
   draw();return{on:{rev(){if(dueItems().length)go('unit',{id:'_rev'});else toast(missed().length?dueText():'ما عندك غلطات للحين')},st(v){open.has(v)?open.delete(v):open.add(v);draw()},open(v){go('unit',{id:v})}}};
 };
 SCREENS.unit=({id})=>{
-  const rev=id==='_rev',ok1=new Set();let slip=-1;
+  const rev=id==='_rev',ok1=new Set(),slips=new Set();
   const u=rev?{id,t:'راجع غلطاتك',idea:[],items:dueItems()}:UNITS.find(x=>x.id===id);if(rev&&!u.items.length){queueMicrotask(()=>history.back());return{}}
   const tabs=rev?[['items','راجع غلطاتك']]:[['idea','الفكرة'],...(u.line?[['line','الخطة']]:[]),['items','تمارين'],...(u.drills?.length?[['drill','تدريب حر']]:[])];
   let ph='idea',si=0,i=0,alive=true,run=0,b=parse(START),side=1,last=[],helped=0,st=null,auto=false;track('learn');
-  app.innerHTML=`${bar(rev?'المراجعة':u.t.length>10?SECTIONS.find(s=>s.id===u.sec).t:u.t,pill())}<main class="play les"><div class="gap"></div><div class="s3" id="s3"></div><div class="bwrap" id="bd"></div><div id="tx" aria-live="polite"></div></main><div class="row btns" id="lb"></div>`;
+  app.innerHTML=`${bar(rev?'المراجعة':u.t.length>10?SECTIONS.find(s=>s.id===u.sec).t:u.t,pill())}<main class="play les"><div class="gap"></div><div class="s3" id="s3"></div><div class="bwrap" id="bd"></div><div class="pk" id="pk" role="group" aria-label="اختار التمرين" hidden></div><div id="tx" aria-live="polite"></div></main><div class="row btns" id="lb"></div>`;
   const off=onTime(()=>{const e=$('#tp b');if(e)e.textContent=minText(mins())});
   const board=new Board($('#bd'),q=>{if(picker.b)picker.tap(q)});
   const picker=new Picker({board,side:1,base:()=>({last}),onMove:m=>moved(m),onBad:()=>toast(picker.legal[0]?.caps.length?'لازم تاكل بالحبة المحددة':'هالحبة ما عندها حركة')});
   const head=()=>{$('#s3').style.gridTemplateColumns=`repeat(${tabs.length},1fr)`;$('#s3').innerHTML=tabs.map(([k,t])=>`<button data-a="ph" data-v="${k}" class="${k===ph?'c':''}" aria-pressed="${k===ph}">${t}</button>`).join('')};
-  const card=(h,p,c='',extra='')=>{$('#tx').innerHTML=`<div class="card ${c}"><h2>${h}</h2>${p?`<p>${p}</p>`:''}${extra}</div>`};
+  const card=(h,p,c='')=>{$('#tx').innerHTML=`<div class="card ${c}"><h2>${h}</h2>${p?`<p>${p}</p>`:''}</div>`;strip()};
+  // أرقام التمارين تحت اللوحة: اضغط أي رقم وترجع له بأي وقت
+  const isOk=k=>rev?ok1.has(k):!!P(id)[(ph==='items'?'i':'d')+k];
+  const strip=()=>{const e=$('#pk'),L=ph==='items'?u.items:ph==='drill'?u.drills:null;e.hidden=!L;if(!L)return;if(e.dataset.k!==ph){e.dataset.k=ph;e.innerHTML=L.map((_,k)=>`<button data-a="pick" data-v="${k}">${ar(k+1)}</button>`).join('')}
+    [...e.children].forEach((x,k)=>{x.className=(isOk(k)?'g ':'')+(k===i?'c':'');x.setAttribute('aria-label',`تمرين ${ar(k+1)}${isOk(k)?'، خلصته':''}`);k===i?x.setAttribute('aria-current','true'):x.removeAttribute('aria-current')});if(e.scrollWidth>e.clientWidth)e.children[i].scrollIntoView({block:'nearest',inline:'center'})};
   const foot=h=>{$('#lb').innerHTML=h};
   const live=on=>{if(on){picker.side=1;picker.reset(legalMoves(b,1),b)}else{picker.reset([],null);board.mark({last})}};
   const put=(nb,l=[])=>{b=nb;last=l;board.set(b);board.arrows([])};
-  const count1=(n,t)=>`<div class="pips" aria-label="${ar(n+1)} من ${ar(t)}">${Array.from({length:t},(_,k)=>`<i class="${(rev?ok1.has(k):P(id)[(ph==='items'?'i':'d')+k])?'g':''} ${k===n?'c':''}"></i>`).join('')}</div>`;
-  async function anim(m,s,fast){board.mark({});board.arrows([]);await playMove(board,b,m,{fast});b=applyMove(b,m);last=[m.from,m.to];board.mark({last})}
+  const undone=()=>(ph==='items'?u.items:u.drills).findIndex((_,k)=>!isOk(k)),more=()=>btn('nxO','كمّل اللي باقي','next','p');
+  async function anim(m,s,fast){const r=run;board.mark({});board.arrows([]);await playMove(board,b,m,{fast});if(!alive||r!==run)return;b=applyMove(b,m);last=[m.from,m.to];board.mark({last})}
   // === الفكرة ===
   async function idea(demo=false){
     const r=++run,x=u.idea[si];ph='idea';head();live(false);put(parse(x.pos));
@@ -65,19 +69,19 @@ SCREENS.unit=({id})=>{
   // === تمرين ===
   function item(n=i,k=0){run++;i=n;ph='items';head();const it=u.items[i];let x=parse(it.pos);for(let j=0;j<k;j++){x=applyMove(x,find(x,1,it.steps[j].best));x=applyMove(x,find(x,-1,it.steps[j].reply))}
     put(x,k?[]:it.last?nums(it.last).filter((_,z,a)=>z===0||z===a.length-1):[]);st={k};helped=0;
-    card(k?'كمّل':it.h||it.ask||u.ask||'أحسن حركة لك؟',k?`باقي ${mv$(it.steps.length-k)} لين تخلص الضربة.`:it.t||(it.steps.length>1?`إنت الأزرق. الحل ${mv$(it.steps.length)} ورا بعض.`:'إنت الأزرق، والدور عليك.'),'',count1(i,u.items.length));foot(btn('help','ساعدني','bulb','p'));live(true)}
+    card(k?'كمّل':it.h||it.ask||u.ask||'أحسن حركة لك؟',k?`باقي ${mv$(it.steps.length-k)} لين تخلص الضربة.`:it.t||(it.steps.length>1?`إنت الأزرق. الحل ${mv$(it.steps.length)} ورا بعض.`:'إنت الأزرق، والدور عليك.'));foot(btn('help','ساعدني','bulb','p'));live(true)}
   // === تدريب حر ضد أقوى دفاع ===
   function drill(n=0){run++;i=n;ph='drill';head();const d=u.drills[i];put(parse(d.pos));st={n:0,h:[],seen:{}};helped=0;
-    card(d.goal==='win'?'فوز بهالوضع':'اطلع بتعادل',d.t||(d.goal==='win'?`الوضع فايز لك إذا لعبت صح. عندك ${mv$(d.max)}.`:`إنت أضعف. اصمد ${mv$(d.max)}، أو وصلها تعادل.`),'',count1(i,u.drills.length));foot(btn('hintd','ساعدني','bulb','p'));live(true)}
+    card(d.goal==='win'?'فوز بهالوضع':'اطلع بتعادل',d.t||(d.goal==='win'?`الوضع فايز لك إذا لعبت صح. عندك ${mv$(d.max)}.`:`إنت أضعف. اصمد ${mv$(d.max)}، أو وصلها تعادل.`));foot(btn('hintd','ساعدني','bulb','p'));live(true)}
   async function drillMove(m){const r=run,d=u.drills[i],k=()=>b.join()+side;st.h.push({b,side:1});b=applyMove(b,m);last=[m.from,m.to];st.n++;board.arrows([]);
     const fin=s=>{const q=b.join()+s;st.seen[q]=(st.seen[q]||0)+1;return result(b,s)||(st.seen[q]>=3?{winner:0,why:'repeat'}:null)};let e=fin(-1);
     if(!e){live(false);card('الخصم يفكر','يلعب أقوى دفاع عنده.');let mv;try{mv=(await aux.ask('move',{b,side:-1,hist:st.h.slice(-30),level:9,ply:40,game:'d'+u.id+i})).move}catch{}if(!alive||r!==run)return;const x=mv&&find(b,-1,code(mv))||legalMoves(b,-1)[0];st.h.push({b,side:-1});await anim(x,-1);if(!alive||r!==run)return;e=fin(1)}
     const win=d.goal==='win';
-    if(e){const okk=win?e.winner===1:e.winner>=0;if(okk){P(id)['d'+i]=1;save();play('win');live(false);card(e.winner===1?'فزت!':'تعادل، وهذا المطلوب',`خلصتها بـ ${mv$(st.n)}.`,'gr');return foot(btn('drA','عيده','new')+(i<u.drills.length-1?btn('drN','اللي بعده','next','p'):next$()))}
+    if(e){const okk=win?e.winner===1:e.winner>=0;if(okk){P(id)['d'+i]=1;save();play('win');live(false);card(e.winner===1?'فزت!':'تعادل، وهذا المطلوب',`خلصتها بـ ${mv$(st.n)}.`,'gr');return foot(btn('drA','عيده','new')+(i<u.drills.length-1?btn('drN','اللي بعده','next','p'):undone()>=0?more():next$()))}
       play('bad');live(false);card(e.winner===0?'تعادل':'خسرت',{one:'بقت حبة ضد حبة. لا تبدّل لين تصير وحدة ضد وحدة.',repeat:'تكرر نفس الوضع ٣ مرات. غيّر خطتك.',blocked:'ما بقت لك حركة.',pieces:'خلصت حباتك.'}[e.why],'rd');return foot(btn('drA','عيد المحاولة','undo','p'))}
-    if(st.n>=d.max){if(!win){P(id)['d'+i]=1;save();play('win');live(false);card('صمدت!',`${mv$(st.n)} وما قدر عليك. الوضع تعادل.`,'gr');return foot(btn('drA','عيده','new')+(i<u.drills.length-1?btn('drN','اللي بعده','next','p'):next$()))}
+    if(st.n>=d.max){if(!win){P(id)['d'+i]=1;save();play('win');live(false);card('صمدت!',`${mv$(st.n)} وما قدر عليك. الوضع تعادل.`,'gr');return foot(btn('drA','عيده','new')+(i<u.drills.length-1?btn('drN','اللي بعده','next','p'):undone()>=0?more():next$()))}
       live(false);play('bad');card('خلصت الحركات','الوضع للحين فايز، بس تقدر تخلصه أسرع.','rd');return foot(btn('drC','كمّل','next')+btn('drA','من جديد','undo','p'))}
-    card(win?'كمّل عليه':'اصمد',`باقي لك ${mv$(d.max-st.n)}.`,'',count1(i,u.drills.length));foot(btn('hintd','ساعدني','bulb','p'));live(true)}
+    card(win?'كمّل عليه':'اصمد',`باقي لك ${mv$(d.max-st.n)}.`);foot(btn('hintd','ساعدني','bulb','p'));live(true)}
   // === بعد كل حركة ===
   async function moved(m){const c=code(m),r=run,b0=b;
     if(ph==='drill')return drillMove(m);
@@ -85,25 +89,26 @@ SCREENS.unit=({id})=>{
       return bad(b0,m,want,()=>plan(st.k),true)}
     const it=u.items[i],s=it.steps[st.k];if(!s.ok.includes(c))return bad(b0,m,s.best,()=>item(i,st.k));
     b=applyMove(b,m);last=[m.from,m.to];const end=st.k>=it.steps.length-1||c!==s.best;
-    if(!end){live(false);await wait(420);if(!alive||r!==run)return;await anim(find(b,-1,s.reply),-1);if(!alive||r!==run)return;st.k++;helped=0;card('صح، كمّل',`باقي ${mv$(it.steps.length-st.k)}.`,'',count1(i,u.items.length));foot(btn('help','ساعدني','bulb','p'));return live(true)}
+    if(!end){live(false);await wait(420);if(!alive||r!==run)return;await anim(find(b,-1,s.reply),-1);if(!alive||r!==run)return;st.k++;helped=0;card('صح، كمّل',`باقي ${mv$(it.steps.length-st.k)}.`);foot(btn('help','ساعدني','bulb','p'));return live(true)}
     // خلص التمرين
-    if(rev){ok1.add(i);if(slip!==i)recall(it.pos)}else P(id)['i'+i]=1;save();play('ok');live(false);const f=parse(it.pos),m0=find(f,1,it.steps[0].best),ln=[];let x=applyMove(f,m0),q=-1;for(let j=0;j<it.steps.length;j++){for(const z of j?[it.steps[j].best,it.steps[j].reply]:[it.steps[0].reply]){if(!z)continue;const y=find(x,q,z);if(!y)break;ln.push(y);x=applyMove(x,y);q=-q}}
+    if(rev){if(!slips.has(i)&&!ok1.has(i))recall(it.pos);ok1.add(i)}else P(id)['i'+i]=1;save();play('ok');live(false);const f=parse(it.pos),m0=find(f,1,it.steps[0].best),ln=[];let x=applyMove(f,m0),q=-1;for(let j=0;j<it.steps.length;j++){for(const z of j?[it.steps[j].best,it.steps[j].reply]:[it.steps[0].reply]){if(!z)continue;const y=find(x,q,z);if(!y)break;ln.push(y);x=applyMove(x,y);q=-q}}
     const w=why(f,1,m0,ln,'الخصم'),sum=[it.me?`أكلت ${pieces(it.me)}${it.he?` مقابل ${pieces(it.he)}`:''}`:'',it.cr?'وصارت عندك شيخ':'',it.win?'والخصم خلص':''].filter(Boolean).join('، ');
-    card('صح!',`${it.end||(sum?sum+'. ':'')+w.s+'.'}${slip===i?' يرجع لك باجر بالمراجعة.':''}`,'gr',count1(i,u.items.length));speak('صح');
-    foot(btn('aft','شنو بعدها؟','search')+(i<u.items.length-1?btn('nxI','اللي بعده','next','p'):u.drills?.length?btn('toDr','للتدريب الحر','next','p'):next$()))}
+    card('صح!',`${it.end||(sum?sum+'. ':'')+(sum&&w.t==='أقل خسارة'?'':w.s+'.')}${slips.has(i)?' يرجع لك باجر بالمراجعة.':''}`,'gr');speak('صح');
+    foot(btn('aft','شنو بعدها؟','search')+(i<u.items.length-1?btn('nxI','اللي بعده','next','p'):undone()>=0?more():u.drills?.length?btn('toDr','للتدريب الحر','next','p'):next$()))}
   const next$=()=>{if(rev)return btn('back','خلصت المراجعة','ok','p');const n=UNITS[UNITS.indexOf(u)+1];return n?btn('nxU','الوحدة اللي بعدها','next','p'):btn('back','تم','ok','p')};
   // غلط: نوريه أقوى رد للخصم
   let retry=null;
-  async function bad(b0,m,want,again,plan){retry=again;if(ph==='items'){slip=i;slipOn(u.items[i].pos)}live(false);last=[m.from,m.to];board.mark({last});card('لحظة','أشوف شنو يصير بعدها...');foot('');const r=run;let j;try{j=await aux.ask('judge',{b:b0,side:1,move:m,hist:[],game:'u'+u.id+i,opt:{nodes:90000,time:1800}})}catch{}
+  async function bad(b0,m,want,again,plan){retry=again;if(ph==='items'){slips.add(i);slipOn(u.items[i].pos)}live(false);last=[m.from,m.to];board.mark({last});card('لحظة','أشوف شنو يصير بعدها...');foot('');const r=run;let j;try{j=await aux.ask('judge',{b:b0,side:1,move:m,hist:[],game:'u'+u.id+i,opt:{nodes:90000,time:1800}})}catch{}
     if(!alive||r!==run)return;
     if(plan&&j&&j.loss<45){play('move');put(b0);board.arrows([{p:nums(want),col:COL.good}]);card('حركة زينة، بس مو من هالخطة','الخطة تلعب السهم الأخضر.');return foot(btn('retry','كمّل الخطة','next','p'))}
     const w=j&&j.best?wrong(b0,1,m,j.line,j.best,j.bestLine,'الخصم'):{t:'مو هذي',s:'فيه أقوى منها',shots:0};let sd=-1;if(j?.line&&w.shots)board.arrows(j.line.slice(0,w.shots).map(y=>{const a={p:y.path,col:sd===1?COL.me:COL.op,dash:sd!==1};sd=-sd;return a}),{x:j.line[0]?.caps||[]});
     play('bad');buzz(60);card(w.t,w.s+'.','rd');foot(btn('retry','عيد المحاولة','undo','p'))}
-  const help=c=>{helped++;const L=nums(c);board.mark({last,good:[L[0]]});if(helped>1){board.arrows([{p:L,col:COL.good}]);if(ph==='items'&&slip!==i){slip=i;slipOn(u.items[i].pos)}}else toast('ابدأ بالحبة الخضرا. اضغط مرة ثانية للسهم')};
+  const help=c=>{helped++;const L=nums(c);board.mark({last,good:[L[0]]});if(helped>1){board.arrows([{p:L,col:COL.good}]);if(ph==='items'&&!slips.has(i)){slips.add(i);slipOn(u.items[i].pos)}}else toast('ابدأ بالحبة الخضرا. اضغط مرة ثانية للسهم')};
   rev?item(0):idea();
-  return{on:{ph(v){si=0;slip=-1;if(rev)return;v==='idea'?idea():v==='line'?plan():v==='items'?item(firstOpen('i',u.items.length)):drill(firstOpen('d',u.drills.length))},
+  return{on:{pick(v){if(aux.busy)aux.stop();ph==='drill'?drill(+v):item(+v)},nxO(){const k=undone();ph==='drill'?drill(k):item(k)},
+    ph(v){si=0;if(rev)return;if(aux.busy)aux.stop();v==='idea'?idea():v==='line'?plan():v==='items'?item(firstOpen('i',u.items.length)):drill(firstOpen('d',u.drills.length))},
     re(){idea(true)},pv(){si--;idea()},nx(){if(si<u.idea.length-1){si++;idea()}else if(u.line)plan();else item(firstOpen('i',u.items.length))},
-    ln(){plan()},toEx(){item(firstOpen('i',u.items.length))},toDr(){drill(firstOpen('d',u.drills.length))},again(){item(i)},nxI(){slip=-1;item(i+1)},nxU(){swap('unit',{id:UNITS[UNITS.indexOf(u)+1].id})},retry(){retry?.()},
+    ln(){plan()},toEx(){item(firstOpen('i',u.items.length))},toDr(){drill(firstOpen('d',u.drills.length))},again(){item(i)},nxI(){item(i+1)},nxU(){swap('unit',{id:UNITS[UNITS.indexOf(u)+1].id})},retry(){retry?.()},
     // يوريه التكملة المتوقعة بعد الحل
     async aft(){if(auto)return;auto=true;const r=run,fs=legalMoves(b,-1).length&&!result(b,-1)?-1:1;toast('لحظة، أحسبها');try{const j=await aux.ask('hint',{b,side:fs,hist:[],plies:5,ms:2600,game:'n'+u.id+i});if(alive&&r===run&&j.line?.length){let s=fs;board.arrows(j.line.map((m,k)=>{const a={p:m.path,n:k+1,col:s===1?COL.me:COL.op,dash:s!==1};s=-s;return a}))}else if(alive&&r===run)toast('خلصت اللعبة هني')}catch{}auto=false},
     help(){if(!picker.b||picker.busy)return;help(ph==='line'?u.line.plies[st.k]:u.items[i].steps[st.k].best)},

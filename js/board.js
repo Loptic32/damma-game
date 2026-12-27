@@ -33,7 +33,7 @@ export class Board{
       e.style.transitionDuration=ms+'ms';if(v!==undefined)e.classList.add('jump'),e.style.setProperty('--jd',ms+'ms');
       void e.offsetWidth;e.style.setProperty('--c',q&7);e.style.setProperty('--r',q>>3);
       if(v!==undefined){await wait(ms*.55);if(t!==this.token)return;const d=this.at.get(v);this.at.delete(v);b[v]=0;if(d){d.classList.add('dead');setTimeout(()=>d.remove(),260)}if(onHop)onHop(i,true);await wait(ms*.45)}
-      else{await wait(ms);if(onHop)onHop(i,false)}
+      else{await wait(ms);if(t!==this.token)return;if(onHop)onHop(i,false)}
       if(t!==this.token)return;e.classList.remove('jump');if(i<m.path.length-1)await wait(calm?0:fast?50:90);
     }
     if(t!==this.token)return;
@@ -43,7 +43,7 @@ export class Board{
   }
   // نص حركة: أول خطوة من أكل متتالي يختاره اللاعب خانة خانة
   async hop(m,i,opt){const part={from:m.path[i-1],to:m.path[i],path:[m.path[i-1],m.path[i]],caps:m.caps.length?[m.caps[i-1]]:[]};const last=i===m.path.length-1;
-    if(!last){const p=this.b[part.from];await this.move(part,opt);if(this.b[part.to]!==p){this.b[part.to]=p;const e=this.at.get(part.to);if(e)e.className='pc s-'+cls(p)}}else await this.move(part,opt)}
+    if(!last){const p=this.b[part.from],t=this.token+1;await this.move(part,opt);if(t===this.token&&this.b[part.to]!==p){this.b[part.to]=p;const e=this.at.get(part.to);if(e)e.className='pc s-'+cls(p)}}else await this.move(part,opt)}
   mark({last=[],sel=-1,dots=[],must=[],ask=[],star=-1,good=[]}={}){
     const d=(q,c,h='')=>`<i class="${c}" style="--c:${q&7};--r:${q>>3}">${h}</i>`;
     this.hl.innerHTML=last.map(q=>d(q,'h-last')).join('')+good.map(q=>d(q,'h-good')).join('')+ask.map(q=>d(q,'h-ask')).join('')+must.map(q=>d(q,'h-must')).join('')+(sel>=0?d(sel,'h-sel'):'')+(star>=0?d(star,'h-star',star$):'')+dots.map(q=>d(q,'h-dot','<b></b>')).join('');
