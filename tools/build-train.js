@@ -1,11 +1,14 @@
 // يبني js/train-data.js: وحدات التعليم من بيانات المحرك (data/*.json) والشرح المكتوب هني
-import fs from 'node:fs';import {parse,START,format,legalMoves,applyMove,result,count,promotes} from '../js/rules.js';import {sq} from './openings.js';import {tally,trim} from './shape.js';
+import fs from 'node:fs';import {parse,START,format,legalMoves,applyMove,result,count,promotes} from '../js/rules.js';import {sq} from './openings.js';import {tally,trim} from './shape.js';import {core,sig,exact,alike,easy,fits} from './same.js';
 const D=JSON.parse(fs.readFileSync(new URL('./data/train-raw.json',import.meta.url)));
 const nums=c=>c.split('-').map(Number),find=(b,s,c)=>legalMoves(b,s).find(m=>m.path.join('-')===c);const g=(f,t)=>sq(f)+'-'+sq(t);
 const ham=(a,b)=>[...a].filter((c,i)=>c!==b[i]).length;const used=[];
 const AR=n=>String(n).replace(/\d/g,d=>'٠١٢٣٤٥٦٧٨٩'[d]);
 // يختار تمارين متنوعة من الأسهل للأصعب
-function pick(list,n,min=9){const out=[];for(const d of list){if(out.length>=n)break;if(used.some(p=>ham(p,d.pos)<min))continue;out.push(d);used.push(d.pos)}return out}
+// ولا تمرين سهل زيادة. بنفس الوحدة ما تتكرر فكرة الضربة (ولا معكوسة ولا مزحوفة)، وبين كل الوحدات ما يتكرر حل ولا حل يشبهه. K: ضربات الوحدة
+const EX=new Set(),ALL=[];function pick(list,n,min=9,K=new Set(),end=false){const out=[];for(const d of list){if(out.length>=n)break;if(easy(d)||used.some(p=>ham(p,d.pos)<min))continue;if(d.steps.length>1){const c=end?sig(d):core(d),x=exact(d);if(K.has(c)||!end&&(EX.has(x)||ALL.some(p=>alike(p,d))))continue;K.add(c);EX.add(x);if(!end)ALL.push(d)}out.push(d);used.push(d.pos)}return out}
+// افتتاحية: أول شي من مباريات الخطة نفسها، وبعدها من باقي المباريات إذا فيها نفس الشكل والفكرة. من الأسهل للأصعب
+function trap(u,mine,n=9){const q={2:3,3:3,4:2,5:1},ok=l=>l.filter(d=>fits(u,d)).sort((a,b)=>a.steps.length-b.steps.length||(b.hard||0)-(a.hard||0)||a.ply-b.ply);const K=new Set(),out=pick(ok(mine),n,7,K);for(const k of[2,3,4,5]){const have=out.filter(d=>d.steps.length===k).length;if(out.length<n&&have<q[k])out.push(...pick(ok(G).filter(d=>d.steps.length===k),Math.min(q[k]-have,n-out.length),9,K))}if(out.length<n)out.push(...pick(ok(G),n-out.length,9,K));return out.sort((a,b)=>a.steps.length-b.steps.length)}
 const slim=d=>({pos:d.pos,...(d.last?{last:d.last}:{}),steps:d.steps.map(s=>({ok:s.ok,best:s.best,...(s.reply?{reply:s.reply}:{})})).map((s,i,a)=>i===a.length-1?{ok:s.ok,best:s.best}:s),...(d.me?{me:d.me}:{}),...(d.he?{he:d.he}:{}),...(d.cr?{cr:1}:{}),...(d.win?{win:1}:{}),...(d.h?{h:d.h}:{}),...(d.t?{t:d.t}:{})});
 // اللي ما نجح بالفحص الأعمق (tests/train.test.js) ينشال
 const SK=new URL('./data/skip.txt',import.meta.url),skip=new Set(fs.existsSync(SK)?fs.readFileSync(SK,'utf8').split('\n').filter(Boolean):[]);
@@ -39,23 +42,23 @@ add({id:'o1',sec:'open',t:'فتح الطرف والزحف',sum:'إنت تبدأ.
   {h:'ليش هذي؟',pos:mid1,t:'المحرك لعب كل بداية ١٩٠ مباراة ضد نفسه، وهذي النقاط اللي جابتها:\nالأطراف ٥٧٪، العمودين ٥٦٪، الوسط ٤٥٪.'}],
  line:{first:1,plies:L1,notes:{0:'قدم الحبة الثانية من اليسار، خطوة.',2:'انقلها للطرف. هذا مكانها الثابت.',4:'عبّي مكانها: الحبة اللي على يمين الفراغ، خانة صوب الطرف.',6:'كمّل الزحف: اللي بعدها خانة على الجنب.',8:'الحين تقدم بنفس الحبة خطوة. وراها حبة تسندها.',10:'اسند الحبة اللي تقدمت من وراها.',12:'انقل اللي قدام خانة على الجنب، قدام حبة تسندها.'},
   why:{0:'فتحت الطريق للطرف بدون ما تكشف شي',2:'بالطرف ما تنأكل من الجنب، ووراها حبة',4:'سديت الفراغ، ووراها حبة تسندها',6:'الجناح صار كامل، والوسط للحين مقفول',8:'تقدمت وهي مسنودة من ورا',10:'الحين ما تنأكل من قدام',12:'حبتين متلاصقتين على الطرف، ووراهم حماية'},end:'طرفك ثابت، وجناحك مليان، وما عندك حبة مكشوفة. من هني تنتظر غلطته.'},
- items:pick([...opens('twoSlides',1),...opens('slide',1)],9,5)});
+ items:trap('o1',[...opens('twoSlides',1),...opens('slide',1)])});
 const L2=['41-33', '22-30', '49-41', '30-31', '33-32', '21-22', '32-24', '16-32', '40-24'];
 add({id:'o2',sec:'open',t:'العمودين وتبديل الطرف',sum:'إنت تبدأ. تبدّل وتاخذ خانة متقدمة',ask:'الخصم غلط بالافتتاحية. عاقبه',
  idea:[{h:'عمود مسنود',pos:START,ar:[['41-33',1,1],['49-41',1,2]],t:'قدم الحبة الثانية من اليسار (١)، وارفع اللي وراها مكانها (٢).\nصار عندك عمود من حبتين: ما ينأكل من قدام.'},
   {h:'تبديل الطرف',pos:line(parse(START),1,L2.slice(0,6)),ar:[['32-24',1,1],['16-32',-1,2],['40-24',1,3]],demo:L2.slice(6,9),t:'قدم حبة الطرف (١)، مجبور ياكلها (٢)، وتاكل حبته (٣).\nوحدة بوحدة، بس حبتك صارت متقدمة على الطرف.'}],
  line:{first:1,plies:L2,notes:{0:'قدم الحبة الثانية من اليسار.',2:'ارفع الحبة اللي وراها.',4:'انقل اللي قدام للطرف.',6:'الحين اجبره على التبديل: قدم حبة الطرف.',8:'خذ حبته.'},
   why:{0:'أول نص العمود',2:'العمود صار من حبتين',4:'أخذت الطرف، والعمود باقي مسنود',6:'ما عنده خيار إلا ياكل',8:'وحدة بوحدة، وحبتك صارت أقرب لآخر صف'},end:'حبتك متقدمة على الطرف وما أحد يقدر عليها من الجنب. هالتبديل ينفع بأي افتتاحية إذا وراها حبة ثانية.'},
- items:pick(opens('columns',1),8,5)});
+ items:trap('o2',opens('columns',1))});
 const L3=['16-24', '41-33', '17-16', '33-32', '22-30', '47-39', '30-31', '46-47', '18-17', '45-46', '17-25', '42-41', '19-18', '44-45'];
 add({id:'o3',sec:'open',t:'الطرفين إذا الخصم يبدأ',sum:'هو يبدأ. تاخذ الطرفين وتقفل',ask:'الخصم غلط بالافتتاحية. عاقبه',
  idea:[{h:'لا تلحقه للوسط',pos:START,ar:[['41-33',1,1],['33-32',1,2],['47-39',1,3]],t:'خذ الطرفين إنت: يسار (١ و٢) ويمين (٣).\nجابت ٥٧٪ من النقاط بـ ١٩٠ مباراة، مع إن الخصم هو اللي بادي.'}],
  line:{first:-1,plies:L3,notes:{1:'هو أخذ طرفه. إنت قدم الحبة الثانية من اليسار.',3:'خذ الطرف اليسار.',5:'الحين الطرف الثاني: قدم حبة الطرف اليمين.',7:'اسندها: الحبة اللي جنبها تنتقل وراها.',9:'عبّي الفراغ، خانة صوب اليمين.',11:'ونفس الشي يسار: عبّي مكان الحبة اللي طلعت.',13:'كمّل الزحف يمين.'},
   why:{1:'أول خطوة للطرف',3:'الطرف اليسار صار لك',5:'صرت ماسك الطرفين',7:'الحين ما تنأكل من قدام',9:'ما بقى فراغ جنب الطرف',11:'الجناح اليسار مقفول',13:'جناحين مليانين، وهو اللي لازم يتقدم'},end:'طرفين ثابتين وجناحين مليانين. ما عنده مكان يدخل منه بدون ما يضحي.'},
- items:pick(opens('twoSlides',-1),12,5)});
+ items:trap('o3',opens('twoSlides',-1),10)});
 add({id:'o4',sec:'open',t:'ضد فتح الوسط',sum:'الخصم يتقدم بالنص. وين نقطة ضعفه؟',ask:'فتح من الوسط وغلط. عاقبه',
  idea:[{h:'الوسط مكشوف من ٣ جهات',pos:'........ bbbbbbbb bbb..bbb ...bb... ........ wwwwwwww wwwwwwww ........',good:[27,28],t:'حبة الوسط تنأكل من قدام ومن الجنبين. حبة الطرف من قدام بس.\nخذ الأطراف، ودور الحبة المتقدمة اللي ما وراها أحد.'}],
- items:pick(opens('twoSlides',-1,'center'),8,5)});
+ items:trap('o4',opens('twoSlides',-1,'center'))});
 // --- الاستراتيجيات ---
 const tempo=G.filter(d=>calm(d)&&!kings(d)&&d.n<=17&&d.safe[1]<=6&&d.safe[1]<d.safe[0]).sort(ord(d=>d.safe[1]));
 const tEx=tempo.shift();if(tEx)used.push(tEx.pos);
@@ -84,7 +87,7 @@ const sac=d=>find(parse(d.pos),1,d.steps[0].best).caps.length===0&&d.he>=1;const
 const h1=cb.filter(d=>d.steps.length<=3).sort((a,b)=>a.steps.length-b.steps.length||b.loss-a.loss),h1x=h1.shift();used.push(h1x.pos);
 add({id:'h1',sec:'hit',t:'ضربات من حركتين و٣',sum:'تضحية، رد إجباري، وأكلة كبيرة',ask:'لق الضربة',
  idea:[{h:'دور الأكلة الإجبارية',pos:h1x.pos,ar:ar3(h1x),demo:demo(h1x),t:'كل ضربة تبدأ بسؤال: شنو أقدر أجبره ياكل؟\nبعد ما ياكل، وين راحت حبته؟ وأي طريق انفتح لك؟'}],
- items:[...pick(h1.filter(d=>d.steps.length===2),5),...pick(h1.filter(d=>d.steps.length===3),5)]});
+ items:(K=>[...pick(h1.filter(d=>d.steps.length===2),5,9,K),...pick(h1.filter(d=>d.steps.length===3),5,9,K)])(new Set())});
 const h2=[...G.filter(d=>net(d)>=1&&!kings(d)&&d.steps.length>=4&&sac(d)),...O.filter(d=>net(d)>=1&&d.steps.length>=4&&sac(d))].sort((a,b)=>a.steps.length-b.steps.length||b.loss-a.loss);const h2x=h2.shift();if(h2x){used.push(h2x.pos);
 add({id:'h2',sec:'hit',t:'ضربات طويلة',sum:'٤ حركات و٥ ورا بعض',ask:'لق الضربة، وكملها للأخير',
  idea:[{h:'لا توقف بنص الحساب',pos:h2x.pos,ar:ar3(h2x,3),demo:demo(h2x),t:'الضربة الطويلة سلسلة ردود إجبارية. ما دام هو مجبور، كمّل الحساب.\nوقف الحساب بس لما يصير عنده خيار حر.'}],
@@ -92,13 +95,13 @@ add({id:'h2',sec:'hit',t:'ضربات طويلة',sum:'٤ حركات و٥ ورا 
 const h3=G.filter(d=>d.pos.includes('W')&&(net(d)>=1)).sort((a,b)=>a.steps.length-b.steps.length||a.n-b.n),h3x=h3.shift();used.push(h3x.pos);
 add({id:'h3',sec:'hit',t:'ضربات الشيخ',sum:'شيخك يحتاج خط مفتوح',ask:'جهز شيخك واضرب',
  idea:[{h:'افتح الخط أول',pos:h3x.pos,ar:ar3(h3x),demo:demo(h3x),t:'الشيخ يحتاج خانة فاضية ورا كل حبة. شغلك تحرك حباته لين يصير بينهم فراغ.\nوالشيخ نفسه يصلح طعم: إذا أكله، وين بيوقف؟'}],
- items:[...pick(h3.filter(d=>d.steps.length<=2),5),...pick(h3.filter(d=>d.steps.length>=3),5)]});
+ items:(K=>[...pick(h3.filter(d=>d.steps.length<=2),5,9,K),...pick(h3.filter(d=>d.steps.length>=3),5,9,K)])(new Set())});
 const h4=GH.filter(d=>d.pos.includes('B')&&!d.pos.includes('W')).sort((a,b)=>a.steps.length-b.steps.length||a.n-b.n),h4x=h4.find(d=>net(d)>=0&&d.steps.length>=1);if(h4x&&h4.length>=5){h4.splice(h4.indexOf(h4x),1);used.push(h4x.pos);
 add({id:'h4',sec:'hit',t:'ضد شيخ الخصم',sum:'عنده شيخ وإنت لا. شلون تعيش وتصيده',ask:'هو عنده شيخ. شنو تلعب؟',
  idea:[{h:'الشيخ مجبور ياكل',pos:h4x.pos,ar:ar3(h4x),demo:demo(h4x),t:'عطه حبة توديه لمكان تقدر تاكله فيه.\nوإذا ما تقدر تصيده، خل حباتك ملاصقة: ما ينط فوق حبتين ورا بعض.'}],
  items:pick(h4,8)})}
 // --- النهايات (من الحل الكامل) ---
-const E3=k=>D.end[k].items.filter(okp).filter(i=>i.steps.slice(0,-1).every(s=>s.ok.length<=2)).map(i=>({...tally(i),exact:1}));const ex=(k,f,n)=>pick(E3(k).filter(f||(()=>1)),n,2).map(d=>({...slim(d),exact:1}));
+const E3=k=>D.end[k].items.filter(okp).filter(i=>i.steps.slice(0,-1).every(s=>s.ok.length<=2)).map(i=>({...tally(i),exact:1}));const ex=(k,f,n)=>pick(E3(k).filter(f||(()=>1)),n,2,new Set(),true).map(d=>({...slim(d),exact:1}));
 const dr=(k,lo,hi,n)=>{const l=D.end[k].drill.filter(d=>d.dtw>=lo&&d.dtw<=hi).sort((a,b)=>a.dtw-b.dtw);const o=[];for(let i=0;i<n&&l.length;i++)o.push(l[Math.floor(i*(l.length-1)/Math.max(1,n-1))]);return[...new Set(o)].map(d=>({pos:d.pos,goal:'win',max:Math.ceil(d.dtw/2)*2+8}))};
 const kx=E3('KKvK')[0];used.push(kx.pos);
 add({id:'e1',sec:'end',t:'شيخين ضد شيخ',sum:'فوز بـ ٩٩٫٨٪ من الأوضاع',ask:'فيه حركة وحدة بس تفوز',exact:1,
