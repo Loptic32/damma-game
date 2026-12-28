@@ -17,8 +17,8 @@ const P=id=>S.train[id]||(S.train[id]={});
 const ik=it=>tag(it.pos),parts=u=>[...(u.line?['L']:[]),...u.items.map(ik),...(u.drills||[]).map((_,i)=>'d'+i)];
 export const doneOf=u=>parts(u).filter(k=>S.train[u.id]?.[k]).length;
 export const nextUnit=()=>UNITS.find(u=>doneOf(u)<parts(u).length)||UNITS[0];
-// === راجع غلطاتك: يدخل بغلطتين بنفس التمرين، أو إذا طلع السهم، أو بالزر. يرجع باجر، وبعدها بعد ٣ أيام، وبعدها ٧، وينشال بعد ٣ أيام تدريب ===
-const GAPS=[1,3,7],dayIn=n=>{const d=new Date();return dayKey(new Date(d.getFullYear(),d.getMonth(),d.getDate()+n))};
+// === راجع غلطاتك: يدخل بغلطتين بنفس التمرين، أو إذا طلع السهم، أو بالزر. يرجع كل يوم، وينشال بعد ٣ أيام تدريب ورا بعض ===
+const GAPS=[1,1,1],dayIn=n=>{const d=new Date();return dayKey(new Date(d.getFullYear(),d.getMonth(),d.getDate()+n))};
 const byPos=new Map(UNITS.flatMap(u=>u.items.map(it=>[it.pos,{...it,ask:u.ask}])));
 const missed=()=>Object.entries(S.miss).filter(([p])=>byPos.has(p)).sort((a,b)=>a[1].due<b[1].due?-1:1);
 export const dueItems=()=>{const t=dayKey();return missed().filter(([,m])=>m.due<=t).map(([p])=>byPos.get(p))};
@@ -102,7 +102,7 @@ SCREENS.unit=pr=>{
     if(!end){live(false);await wait(420);if(!alive||r!==run)return;await anim(find(b,-1,s.reply),-1);if(!alive||r!==run)return;st.k++;helped=0;card('صح، كمّل',`باقي ${mv$(it.steps.length-st.k)}.`);foot(btn('help','ساعدني','bulb','p'));return live(true)}
     // خلص التمرين
     if(rev)ok1.add(i);else P(id)[ik(it)]=1;
-    if(!slips.has(i)){if(dueNow(it.pos)){const d=recall(it.pos);note.set(i,d>=GAPS.length?'تدربت عليه ٣ أيام، وانشال من المراجعة':`يوم ${ar(d)} من ٣ بالمراجعة، يرجع بعد ${ar(GAPS[d])} أيام`)}else if(!errs.has(i))delete S.err[it.pos]}save();play('ok');fin={b,last,main:c===s.best};solved();speak('صح')}
+    if(!slips.has(i)){if(dueNow(it.pos)){const d=recall(it.pos);note.set(i,d>=GAPS.length?'تدربت عليه ٣ أيام، وانشال من المراجعة':`يوم ${ar(d)} من ٣ بالمراجعة، يرجع لك باجر`)}else if(!errs.has(i))delete S.err[it.pos]}save();play('ok');fin={b,last,main:c===s.best};solved();speak('صح')}
   // كرت الحل: يطلع بعد الحل، ولما يرجع من "كمّل اللعبة"
   let fin=null;
   const lead=a=>a.w?'وإذا كملت صح تفوز':a.m>0?`وبعد ${ar(a.n)} حركة إنت متقدم ${pieces(a.m)}`:a.s>=90?`وبعد ${ar(a.n)} حركة وضعك أقوى منه`:`وبعد ${ar(a.n)} حركة إنت وياه متعادلين`;

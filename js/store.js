@@ -10,7 +10,10 @@ const idbPut=async v=>{const d=await db();return new Promise((ok,no)=>{const t=d
 // بصمة قصيرة للوضعية
 export const tag=p=>{let h=7;for(const c of p)h=(h*31+c.charCodeAt(0))|0;return'p'+(h>>>0).toString(36)};
 // تقدم أول نسخة (i0، i1...) ينتقل للتمرين نفسه إذا للحين موجود
-function migrate(){for(const [id,t] of Object.entries(S.train)){const o=OLD[id]?.split(',')||[];for(const k of Object.keys(t))if(/^i\d+$/.test(k)){const h=o[+k.slice(1)];if(h)t['p'+h]=1;delete t[k]}}}
+function migrate(){
+  // المواعيد القديمة (بعد ٣ أو ٧ أيام) تصير باجر
+  const d=new Date(),t=dayKey(new Date(d.getFullYear(),d.getMonth(),d.getDate()+1));for(const m of Object.values(S.miss))if(m.due>t)m.due=t;
+  for(const [id,t] of Object.entries(S.train)){const o=OLD[id]?.split(',')||[];for(const k of Object.keys(t))if(/^i\d+$/.test(k)){const h=o[+k.slice(1)];if(h)t['p'+h]=1;delete t[k]}}}
 export async function load(){
   let a=null,b=null;try{a=JSON.parse(localStorage.getItem(K))}catch{}
   try{b=await Promise.race([idbGet(),new Promise(r=>setTimeout(()=>r(null),1500))]);if(typeof b==='string')b=JSON.parse(b)}catch{}
