@@ -1,5 +1,5 @@
 // ملف مولد من tests/build-sw.js: يخلي اللعبة تشتغل بدون إنترنت
-const V='dama-4aaba8d5a7';
+const V='dama-e473ae398f';
 const F=["./","index.html","manifest.webmanifest","css/style.css","js/ai.js","js/app.js","js/art.js","js/board.js","js/brain.js","js/explain.js","js/game.js","js/hint.js","js/learn.js","js/levels.js","js/old-items.js","js/photo.js","js/picker.js","js/rules.js","js/search.js","js/setup.js","js/sound.js","js/speak.js","js/store.js","js/train-data.js","js/ui.js","js/vision-worker.js","js/vision.js","js/worker.js","fonts/lalezar-arabic-400-normal.woff2","fonts/lalezar-latin-400-normal.woff2","fonts/readex-pro-arabic-400-normal.woff2","fonts/readex-pro-arabic-500-normal.woff2","fonts/readex-pro-arabic-600-normal.woff2","fonts/readex-pro-arabic-700-normal.woff2","fonts/readex-pro-latin-400-normal.woff2","fonts/readex-pro-latin-600-normal.woff2","fonts/readex-pro-latin-700-normal.woff2","icons/icon-192.png","icons/icon-512.png","icons/maskable-512.png"];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(V).then(c=>c.addAll(F.map(f=>new Request(f,{cache:'reload'})))).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x.startsWith('dama-')&&x!==V).map(x=>caches.delete(x)))).then(()=>self.clients.claim()))});

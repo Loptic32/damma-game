@@ -17,15 +17,19 @@ const P=id=>S.train[id]||(S.train[id]={});
 const ik=it=>tag(it.pos),parts=u=>[...(u.line?['L']:[]),...u.items.map(ik),...(u.drills||[]).map((_,i)=>'d'+i)];
 export const doneOf=u=>parts(u).filter(k=>S.train[u.id]?.[k]).length;
 export const nextUnit=()=>UNITS.find(u=>doneOf(u)<parts(u).length)||UNITS[0];
-// === راجع غلطاتك: التمرين اللي تغلط فيه يرجع باجر، وبعدها بعد ٣ أيام، وبعدها بعد ٧، وبعدها يطلع ===
+// === راجع غلطاتك: يدخل بغلطتين بنفس التمرين، أو إذا طلع السهم، أو بالزر. يرجع باجر، وبعدها بعد ٣ أيام، وبعدها ٧، وينشال بعد ٣ أيام تدريب ===
 const GAPS=[1,3,7],dayIn=n=>{const d=new Date();return dayKey(new Date(d.getFullYear(),d.getMonth(),d.getDate()+n))};
 const byPos=new Map(UNITS.flatMap(u=>u.items.map(it=>[it.pos,{...it,ask:u.ask}])));
 const missed=()=>Object.entries(S.miss).filter(([p])=>byPos.has(p)).sort((a,b)=>a[1].due<b[1].due?-1:1);
 export const dueItems=()=>{const t=dayKey();return missed().filter(([,m])=>m.due<=t).map(([p])=>byPos.get(p))};
-function slipOn(pos){S.miss[pos]={b:0,due:dayIn(GAPS[0])};save()}
-function recall(pos){const m=S.miss[pos];if(!m)return;const b=m.b+1;if(b>=GAPS.length)delete S.miss[pos];else S.miss[pos]={b,due:dayIn(GAPS[b])};save()}
+function slipOn(pos){S.miss[pos]={b:0,due:dayIn(GAPS[0])};delete S.err[pos];save()}
+// ترجع true إذا هذي الغلطة الثانية ودخل المراجعة
+function mistake(pos){if(S.err[pos]){slipOn(pos);return true}S.err[pos]=1;save();return false}
+const dueNow=pos=>!!S.miss[pos]&&S.miss[pos].due<=dayKey(),lastDay=pos=>dueNow(pos)&&S.miss[pos].b===GAPS.length-1;
+// يوم تدريب ينحسب. يرجع رقم اليوم، وبعد الثالث ينشال
+function recall(pos){const b=S.miss[pos].b+1;delete S.err[pos];if(b>=GAPS.length)delete S.miss[pos];else S.miss[pos]={b,due:dayIn(GAPS[b])};save();return b}
 const exs=n=>n===1?'تمرين واحد':n===2?'تمرينين':n<=10?`${ar(n)} تمارين`:`${ar(n)} تمرين`;
-function dueText(){const d=dueItems().length,m=missed();if(d)return`${exs(d)} ${d===1?'جاهز':d===2?'جاهزين':'جاهزة'} اليوم`;if(!m.length)return'التمارين اللي تغلط فيها ترجع لك هني';
+function dueText(){const d=dueItems().length,m=missed();if(d)return`${exs(d)} ${d===1?'جاهز':d===2?'جاهزين':'جاهزة'} اليوم`;if(!m.length)return'يدخله اللي تغلط فيه مرتين، أو تحطه بنفسك';
   const [y,mo,dd]=m[0][1].due.split('-').map(Number),n=new Date(),k=Math.round((Date.UTC(y,mo-1,dd)-Date.UTC(n.getFullYear(),n.getMonth(),n.getDate()))/864e5);return`${exs(m.length)} بالقائمة. الجاي ${k===1?'باجر':k===2?'بعد يومين':`بعد ${ar(k)} أيام`}`}
 SCREENS.learn=()=>{
   const nx=nextUnit(),open=new Set([nx.sec]);
@@ -34,7 +38,7 @@ SCREENS.learn=()=>{
   draw();return{on:{rev(){if(dueItems().length)go('unit',{id:'_rev'});else toast(missed().length?dueText():'ما عندك غلطات للحين')},st(v){open.has(v)?open.delete(v):open.add(v);draw()},open(v){go('unit',{id:v})}}};
 };
 SCREENS.unit=pr=>{
-  const id=pr.id,old=pr.resume,rev=id==='_rev',ok1=old?.ok1||new Set(),slips=old?.slips||new Set();delete pr.resume;
+  const id=pr.id,old=pr.resume,rev=id==='_rev',ok1=old?.ok1||new Set(),slips=old?.slips||new Set(),errs=old?.errs||new Set(),note=old?.note||new Map(),gone=old?.gone||new Map();let sol=-1;delete pr.resume;
   const u=rev?{id,t:'راجع غلطاتك',idea:[],items:old?.items||dueItems()}:UNITS.find(x=>x.id===id);if(rev&&!u.items.length){queueMicrotask(()=>history.back());return{}}
   const tabs=rev?[['items','راجع غلطاتك']]:[['idea','الفكرة'],...(u.line?[['line','الخطة']]:[]),['items','تمارين'],...(u.drills?.length?[['drill','تدريب حر']]:[])];
   let ph='idea',si=0,i=0,alive=true,run=0,b=parse(START),side=1,last=[],helped=0,st=null,auto=false;track('learn');
@@ -43,7 +47,9 @@ SCREENS.unit=pr=>{
   const board=new Board($('#bd'),q=>{if(picker.b)picker.tap(q)});
   const picker=new Picker({board,side:1,base:()=>({last}),onMove:m=>moved(m),onBad:()=>toast(picker.legal[0]?.caps.length?'لازم تاكل بالحبة المحددة':'هالحبة ما عندها حركة')});
   const head=()=>{$('#s3').style.gridTemplateColumns=`repeat(${tabs.length},1fr)`;$('#s3').innerHTML=tabs.map(([k,t])=>`<button data-a="ph" data-v="${k}" class="${k===ph?'c':''}" aria-pressed="${k===ph}">${t}</button>`).join('')};
-  const card=(h,p,c='')=>{$('#tx').innerHTML=`<div class="card ${c}"><h2>${h}</h2>${p?`<p>${p}</p>`:''}</div>`;strip()};
+  const card=(h,p,c='',pl='')=>{$('#tx').innerHTML=`<div class="card ${c}">${pl?`<div class="hd"><h2>${h}</h2>${pl}</div>`:`<h2>${h}</h2>`}${p?`<p>${p}</p>`:''}</div>`;strip()};
+  // زر المراجعة: يحط التمرين أو يشيله
+  const tog$=()=>{const x=!!S.miss[u.items[i].pos],t=x?'شيله من المراجعة':rev?'رجعه للمراجعة':'حطه بالمراجعة';return`<button class="rvb" data-a="tog" aria-label="${t}">${ic(x?'x':'new',17,2.6)}<span>${rev?t.split(' ')[0]:t}</span></button>`};
   // أرقام التمارين تحت اللوحة: اضغط أي رقم وترجع له بأي وقت
   const isOk=k=>rev?ok1.has(k):!!P(id)[ph==='items'?ik(u.items[k]):'d'+k];
   const strip=()=>{const e=$('#pk'),L=ph==='items'?u.items:ph==='drill'?u.drills:null;e.hidden=!L;if(!L)return;if(e.dataset.k!==ph){e.dataset.k=ph;e.innerHTML=L.map((_,k)=>`<button data-a="pick" data-v="${k}">${ar(k+1)}</button>`).join('')}
@@ -69,9 +75,10 @@ SCREENS.unit=pr=>{
     side=1;const n=L.notes[st.k]||'';card(`حركتك ${ar(mineNo(st.k))}`,`${pre?`<b class="ok1">${pre}</b><br>`:''}${n}`);foot(btn('help','ساعدني','bulb','p'));live(true)}
   const lineEnd=()=>{live(false);card('خلصت الخطة',u.line.end,'gr');foot(btn('ln','عيدها','new','v')+btn('on','كمّل اللعبة','play','v')+btn('toEx','للتمارين','next','p'))};
   // === تمرين ===
-  function item(n=i,k=0){run++;i=n;ph='items';head();const it=u.items[i];let x=parse(it.pos);for(let j=0;j<k;j++){x=applyMove(x,find(x,1,it.steps[j].best));x=applyMove(x,find(x,-1,it.steps[j].reply))}
+  const start=n=>{errs.delete(n);item(n)};
+  function item(n=i,k=0){run++;i=n;sol=-1;ph='items';head();const it=u.items[i];let x=parse(it.pos);for(let j=0;j<k;j++){x=applyMove(x,find(x,1,it.steps[j].best));x=applyMove(x,find(x,-1,it.steps[j].reply))}
     put(x,k?[]:it.last?nums(it.last).filter((_,z,a)=>z===0||z===a.length-1):[]);st={k};helped=0;
-    card(k?'كمّل':it.h||it.ask||u.ask||'أحسن حركة لك؟',k?`باقي ${mv$(it.steps.length-k)} لين تخلص الضربة.`:it.t||(it.steps.length>1?`إنت الأزرق. الحل ${mv$(it.steps.length)} ورا بعض.`:'إنت الأزرق، والدور عليك.'));foot(btn('help','ساعدني','bulb','p'));live(true)}
+    card(k?'كمّل':lastDay(it.pos)?'هذي آخر مرة!':it.h||it.ask||u.ask||'أحسن حركة لك؟',k?`باقي ${mv$(it.steps.length-k)} لين تخلص الضربة.`:(lastDay(it.pos)?'<b class="ok1">حله اليوم وينشال من المراجعة.</b><br>':'')+(it.t||(it.steps.length>1?`إنت الأزرق. الحل ${mv$(it.steps.length)} ورا بعض.`:'إنت الأزرق، والدور عليك.')),'',rev?tog$():'');foot(btn('help','ساعدني','bulb','p'));live(true)}
   // === تدريب حر ضد أقوى دفاع ===
   function drill(n=0){run++;i=n;ph='drill';head();const d=u.drills[i];put(parse(d.pos));st={n:0,h:[],seen:{}};helped=0;
     card(d.goal==='win'?'فوز بهالوضع':'اطلع بتعادل',d.t||(d.goal==='win'?`الوضع فايز لك إذا لعبت صح. عندك ${mv$(d.max)}.`:`إنت أضعف. اصمد ${mv$(d.max)}، أو وصلها تعادل.`));foot(btn('hintd','ساعدني','bulb','p'));live(true)}
@@ -94,34 +101,40 @@ SCREENS.unit=pr=>{
     b=applyMove(b,m);last=[m.from,m.to];const end=st.k>=it.steps.length-1||c!==s.best;
     if(!end){live(false);await wait(420);if(!alive||r!==run)return;await anim(find(b,-1,s.reply),-1);if(!alive||r!==run)return;st.k++;helped=0;card('صح، كمّل',`باقي ${mv$(it.steps.length-st.k)}.`);foot(btn('help','ساعدني','bulb','p'));return live(true)}
     // خلص التمرين
-    if(rev){if(!slips.has(i)&&!ok1.has(i))recall(it.pos);ok1.add(i)}else P(id)[ik(it)]=1;save();play('ok');fin={b,last,main:c===s.best};solved();speak('صح')}
+    if(rev)ok1.add(i);else P(id)[ik(it)]=1;
+    if(!slips.has(i)){if(dueNow(it.pos)){const d=recall(it.pos);note.set(i,d>=GAPS.length?'تدربت عليه ٣ أيام، وانشال من المراجعة':`يوم ${ar(d)} من ٣ بالمراجعة، يرجع بعد ${ar(GAPS[d])} أيام`)}else if(!errs.has(i))delete S.err[it.pos]}save();play('ok');fin={b,last,main:c===s.best};solved();speak('صح')}
   // كرت الحل: يطلع بعد الحل، ولما يرجع من "كمّل اللعبة"
   let fin=null;
   const lead=a=>a.w?'وإذا كملت صح تفوز':a.m>0?`وبعد ${ar(a.n)} حركة إنت متقدم ${pieces(a.m)}`:a.s>=90?`وبعد ${ar(a.n)} حركة وضعك أقوى منه`:`وبعد ${ar(a.n)} حركة إنت وياه متعادلين`;
-  function solved(){const it=u.items[i];live(false);const f=parse(it.pos),m0=find(f,1,it.steps[0].best),ln=[];let x=applyMove(f,m0),q=-1;for(let j=0;j<it.steps.length;j++){for(const z of j?[it.steps[j].best,it.steps[j].reply]:[it.steps[0].reply]){if(!z)continue;const y=find(x,q,z);if(!y)break;ln.push(y);x=applyMove(x,y);q=-q}}
+  function solved(){const it=u.items[i];sol=i;live(false);const f=parse(it.pos),m0=find(f,1,it.steps[0].best),ln=[];let x=applyMove(f,m0),q=-1;for(let j=0;j<it.steps.length;j++){for(const z of j?[it.steps[j].best,it.steps[j].reply]:[it.steps[0].reply]){if(!z)continue;const y=find(x,q,z);if(!y)break;ln.push(y);x=applyMove(x,y);q=-q}}
     const sum=[it.me?`أكلت ${pieces(it.me)}${it.he?` مقابل ${pieces(it.he)}`:''}`:'',it.cr?'وصارت عندك شيخ':'',it.win?'والخصم خلص':''].filter(Boolean).join('، '),over=!!result(b,-1);
-    card('صح!',!fin.main&&it.steps.length>1?'هذي بعد حركة قوية، ونفس المكسب'+(slips.has(i)?'. يرجع لك باجر بالمراجعة.':'.'):it.end||[sum||why(f,1,m0,ln,'الخصم').s,it.af&&!over?lead(it.af):'',slips.has(i)?'يرجع لك باجر بالمراجعة':''].filter(Boolean).join('. ')+'.','gr');
-    foot((over?'':btn('aft','شنو بعدها؟','search','v')+btn('on','كمّل اللعبة','play','v'))+(i<u.items.length-1?btn('nxI','اللي بعده','next','p'):undone()>=0?more():u.drills?.length?btn('toDr','للتدريب الحر','next','p'):next$()))}
+    card('صح!',!fin.main&&it.steps.length>1?['هذي بعد حركة قوية، ونفس المكسب',note.get(i)].filter(Boolean).join('. ')+'.':[sum||why(f,1,m0,ln,'الخصم').s,it.af&&!over?lead(it.af):'',note.get(i)].filter(Boolean).join('. ')+'.','gr',tog$());
+    foot((over?'':btn('aft','شنو بعدها؟','search','v')+btn('on','كمّل اللعبة','play','v'))+nextB())}
+  const nextB=()=>i<u.items.length-1?btn('nxI','اللي بعده','next','p'):undone()>=0?more():u.drills?.length?btn('toDr','للتدريب الحر','next','p'):next$();
   const next$=()=>{if(rev)return btn('back','خلصت المراجعة','ok','p');const n=UNITS[UNITS.indexOf(u)+1];return n?btn('nxU','الوحدة اللي بعدها','next','p'):btn('back','تم','ok','p')};
   // غلط: نوريه أقوى رد للخصم
   let retry=null;
-  async function bad(b0,m,want,again,plan){retry=again;if(ph==='items'){slips.add(i);slipOn(u.items[i].pos)}live(false);last=[m.from,m.to];board.mark({last});card('لحظة','أشوف شنو يصير بعدها...');foot('');const r=run;let j;try{j=await aux.ask('judge',{b:b0,side:1,move:m,hist:[],game:'u'+u.id+i,opt:{nodes:90000,time:1800}})}catch{}
+  async function bad(b0,m,want,again,plan){retry=again;let inn=false;if(ph==='items'){errs.add(i);if(mistake(u.items[i].pos)){inn=!slips.has(i);into()}}live(false);last=[m.from,m.to];board.mark({last});card('لحظة','أشوف شنو يصير بعدها...');foot('');const r=run;let j;try{j=await aux.ask('judge',{b:b0,side:1,move:m,hist:[],game:'u'+u.id+i,opt:{nodes:90000,time:1800}})}catch{}
     if(!alive||r!==run)return;
     if(plan&&j&&j.loss<45){play('move');put(b0);board.arrows([{p:nums(want),col:COL.good}]);card('حركة زينة، بس مو من هالخطة','الخطة تلعب السهم الأخضر.');return foot(btn('retry','كمّل الخطة','next','p'))}
     const w=j&&j.best?wrong(b0,1,m,j.line,j.best,j.bestLine,'الخصم'):{t:'مو هذي',s:'فيه أقوى منها',shots:0};let sd=-1;if(j?.line&&w.shots)board.arrows(j.line.slice(0,w.shots).map(y=>{const a={p:y.path,col:sd===1?COL.me:COL.op,dash:sd!==1};sd=-sd;return a}),{x:j.line[0]?.caps||[]});
-    play('bad');buzz(60);card(w.t,w.s+'.','rd');foot(btn('retry','عيد المحاولة','undo','p'))}
-  const help=c=>{helped++;const L=nums(c);board.mark({last,good:[L[0]]});if(helped>1){board.arrows([{p:L,col:COL.good}]);if(ph==='items'&&!slips.has(i)){slips.add(i);slipOn(u.items[i].pos)}}else toast('ابدأ بالحبة الخضرا. اضغط مرة ثانية للسهم')};
+    play('bad');buzz(60);card(w.t,w.s+'.'+(inn?' '+note.get(i)+'.':''),'rd');foot(btn('retry','عيد المحاولة','undo','p'))}
+  const into=()=>{note.set(i,rev?'غلطت مرتين، يبدأ من اليوم الأول باجر':'دخل المراجعة، يرجع لك باجر');slips.add(i)};
+  const help=c=>{helped++;const L=nums(c);board.mark({last,good:[L[0]]});if(helped>1){board.arrows([{p:L,col:COL.good}]);if(ph==='items'&&!slips.has(i)){slipOn(u.items[i].pos);into();if(rev)note.set(i,'طلبت السهم، يبدأ من اليوم الأول باجر')}}else toast('ابدأ بالحبة الخضرا. اضغط مرة ثانية للسهم')};
   if(old){({ph,i,fin}=old);head();put(fin.b,fin.last);ph==='line'?lineEnd():solved()}else rev?item(0):idea();
-  return{on:{pick(v){if(aux.busy)aux.stop();ph==='drill'?drill(+v):item(+v)},nxO(){const k=undone();ph==='drill'?drill(k):item(k)},
+  return{on:{pick(v){if(aux.busy)aux.stop();ph==='drill'?drill(+v):start(+v)},nxO(){const k=undone();ph==='drill'?drill(k):start(k)},
+    // يحطه بالمراجعة أو يشيله، والضغطة الثانية ترجع مثل ما كان
+    tog(){const pos=u.items[i].pos;if(S.miss[pos]){gone.set(i,S.miss[pos]);delete S.miss[pos];delete S.err[pos];note.set(i,'انشال من المراجعة')}else{const m=gone.get(i);S.miss[pos]=m||{b:0,due:dayIn(GAPS[0])};gone.delete(i);note.set(i,m?'رجع للمراجعة':'حطيته بالمراجعة، يرجع لك باجر')}save();play('move');if(sol===i)return solved();
+      if(S.miss[pos]){ok1.delete(i);note.delete(i);return item(i)}run++;ok1.add(i);live(false);put(parse(pos));card('انشال من المراجعة','ما يرجع إلا إذا غلطت فيه مرتين، أو حطيته بنفسك.','',tog$());foot(nextB())},
     ph(v){si=0;if(rev)return;if(aux.busy)aux.stop();v==='idea'?idea():v==='line'?plan():v==='items'?item(firstOpen('i',u.items.length)):drill(firstOpen('d',u.drills.length))},
     re(){idea(true)},pv(){si--;idea()},nx(){if(si<u.idea.length-1){si++;idea()}else if(u.line)plan();else item(firstOpen('i',u.items.length))},
-    ln(){plan()},toEx(){item(firstOpen('i',u.items.length))},toDr(){drill(firstOpen('d',u.drills.length))},again(){item(i)},nxI(){item(i+1)},nxU(){swap('unit',{id:UNITS[UNITS.indexOf(u)+1].id})},retry(){retry?.()},
+    ln(){plan()},toEx(){item(firstOpen('i',u.items.length))},toDr(){drill(firstOpen('d',u.drills.length))},again(){item(i)},nxI(){start(i+1)},nxU(){swap('unit',{id:UNITS[UNITS.indexOf(u)+1].id})},retry(){retry?.()},
     // يوريه التكملة بعد الحل، حركة حركة: أقوى لعب للطرفين
     async aft(){if(auto)return;const it=u.items[i],r=++run;put(fin.b,fin.last);let L=fin.main&&it.ln;if(!L){auto=true;toast('لحظة، أحسبها');try{L=(await aux.ask('hint',{b,side:-1,hist:[],plies:8,ms:2600,game:'n'+u.id+i})).line?.map(code)}catch{}auto=false;if(!alive||r!==run)return;if(!L?.length)return toast('ما قدرت أحسبها')}
       card('أقوى تكملة','هذي أحسن حركات للطرفين.','gr');let s=-1;for(const c of L){await wait(500);if(!alive||r!==run)return;const m=find(b,s,c);if(!m)break;await anim(m,s);if(!alive||r!==run)return;s=-s}
       const d=count(b,1)-count(b,-1);card('هذي أقوى تكملة',(d>0?`إنت متقدم ${pieces(d)}.`:d<0?`هو متقدم ${pieces(-d)}.`:'العدد متساوي.')+' اضغط "كمّل اللعبة" وجربها بنفسك.','gr')},
     // يكمل اللعبة ضد البوت من وضع التمرين
-    on(){if(!fin)return;run++;if(aux.busy)aux.stop();pr.resume={ph,i,fin,ok1,slips,items:u.items};go('game',{free:{...newGame('bot',S.level,-1),start:format(fin.b)}})},
+    on(){if(!fin)return;run++;if(aux.busy)aux.stop();pr.resume={ph,i,fin,ok1,slips,errs,note,gone,items:u.items};go('game',{free:{...newGame('bot',S.level,-1),start:format(fin.b)}})},
     help(){if(!picker.b||picker.busy)return;help(ph==='line'?u.line.plies[st.k]:u.items[i].steps[st.k].best)},
     async hintd(){if(!picker.b||picker.busy||auto)return;auto=true;const r=run,n=st.n;toast('لحظة، أحسبها');try{const j=await aux.ask('hint',{b,side:1,hist:st.h.slice(-30),plies:1,ms:1500,game:'h'+u.id+i});if(alive&&r===run&&n===st.n&&j.line?.[0])board.arrows([{p:j.line[0].path,col:COL.good}])}catch{}auto=false},
     drA(){drill(i)},drN(){drill(i+1)},drC(){st.n=0;card('كمّل عليه','العب براحتك.');foot(btn('hintd','ساعدني','bulb','p'));live(true)}},

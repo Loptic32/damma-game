@@ -1,7 +1,7 @@
 // الحفظ على الموبايل: localStorage، ونسخة ثانية بـ IndexedDB
 import {OLD} from './old-items.js';
 const K='dama-v1';
-const DEF={v:1,days:{},train:{},miss:{},rec:{},game:null,setup:null,hintN:3,level:1,first:'me',set:{sound:true,vib:true,warn:false,scale:false,theme:'auto'},stamp:0};
+const DEF={v:1,days:{},train:{},miss:{},err:{},rec:{},game:null,setup:null,hintN:3,level:1,first:'me',set:{sound:true,vib:true,warn:false,scale:false,theme:'auto'},stamp:0};
 const deep=(a,b)=>{const o={...a};for(const k in b)o[k]=b[k]&&typeof b[k]==='object'&&!Array.isArray(b[k])&&a[k]&&typeof a[k]==='object'?deep(a[k],b[k]):b[k];return o};
 export let S=structuredClone(DEF);
 const db=()=>new Promise((ok,no)=>{const r=indexedDB.open(K,1);r.onupgradeneeded=()=>r.result.createObjectStore('s');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
