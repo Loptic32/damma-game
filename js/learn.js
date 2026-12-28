@@ -89,7 +89,8 @@ SCREENS.unit=pr=>{
     if(ph==='drill')return drillMove(m);
     if(ph==='line'){const L=u.line,want=L.plies[st.k];if(c===want){b=applyMove(b,m);last=[m.from,m.to];const w=L.why?.[st.k]||why(b0,1,m,[],'الخصم').s;st.k++;if(st.k<L.plies.length){live(false);await wait(380);if(!alive||r!==run)return;await anim(find(b,-1,L.plies[st.k]),-1);if(!alive||r!==run)return;st.k++}return askLine(w+'.')}
       return bad(b0,m,want,()=>plan(st.k),true)}
-    const it=u.items[i],s=it.steps[st.k];if(!s.ok.includes(c))return bad(b0,m,s.best,()=>item(i,st.k));
+    const it=u.items[i],s=it.steps[st.k];if(s.also?.includes(c)){retry=()=>item(i,st.k);live(false);last=[m.from,m.to];board.mark({last});play('move');card('حركة قوية بعد','بس فيه وحدة أوضح تكمل للأخير. جربها.');return foot(btn('retry','جرب الثانية','undo','p'))}
+    if(!s.ok.includes(c))return bad(b0,m,s.best,()=>item(i,st.k));
     b=applyMove(b,m);last=[m.from,m.to];const end=st.k>=it.steps.length-1||c!==s.best;
     if(!end){live(false);await wait(420);if(!alive||r!==run)return;await anim(find(b,-1,s.reply),-1);if(!alive||r!==run)return;st.k++;helped=0;card('صح، كمّل',`باقي ${mv$(it.steps.length-st.k)}.`);foot(btn('help','ساعدني','bulb','p'));return live(true)}
     // خلص التمرين

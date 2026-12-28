@@ -1,5 +1,5 @@
 // يبني js/train-data.js: وحدات التعليم من بيانات المحرك (data/*.json) والشرح المكتوب هني
-import fs from 'node:fs';import {parse,START,format,legalMoves,applyMove,result,count,promotes} from '../js/rules.js';import {sq} from './openings.js';import {tally,trim} from './shape.js';import {core,sig,exact,alike,easy,fits} from './same.js';
+import fs from 'node:fs';import {parse,START,format,legalMoves,applyMove,result,count,promotes} from '../js/rules.js';import {sq} from './openings.js';import {tally} from './shape.js';import {cutAt} from './settle.js';import {core,sig,exact,alike,easy,fits} from './same.js';
 const D=JSON.parse(fs.readFileSync(new URL('./data/train-raw.json',import.meta.url)));
 const nums=c=>c.split('-').map(Number),find=(b,s,c)=>legalMoves(b,s).find(m=>m.path.join('-')===c);const g=(f,t)=>sq(f)+'-'+sq(t);
 const ham=(a,b)=>[...a].filter((c,i)=>c!==b[i]).length;const used=[];
@@ -16,11 +16,12 @@ const okp=d=>!skip.has(d.pos);
 // المكسب لازم يبقى بعد ١٦ حركة من أقوى لعب للطرفين (tools/durable.js). gain: تطلع أقوى. hold: ما تخسر
 const DU=new Map(JSON.parse(fs.readFileSync(new URL('./data/durable.json',import.meta.url))).map(r=>[r.pos,r]));
 const gain=d=>{const r=DU.get(d.pos);return!!r&&(r.win===1||r.win===null&&r.end>=d.me-d.he+(d.cr?2:0)&&r.last>=100&&r.score>=60)},hold=d=>{const r=DU.get(d.pos);return!!r&&(r.win===1||(r.win===0||r.last>=-60)&&r.end>=0)};
-const GA=D.games.filter(okp).map(trim),G=GA.filter(gain),GH=GA.filter(hold),O=D.open.filter(okp).map(trim).filter(gain),kings=d=>[...d.pos].filter(c=>c==='W'||c==='B').length,net=d=>d.me-d.he;
+// كل تمرين يكمل لين يهدى الوضع (tools/settle.js)
+const SE=JSON.parse(fs.readFileSync(new URL('./data/settled.json',import.meta.url))),settled=l=>l.filter(d=>okp(d)&&SE[d.pos]).map(d=>cutAt(d,SE[d.pos]));
+const GA=settled(D.games),G=GA.filter(gain),GH=GA.filter(hold),O=settled(D.open).filter(gain),kings=d=>[...d.pos].filter(c=>c==='W'||c==='B').length,net=d=>d.me-d.he;
 const quiet=d=>!d.me&&!d.he;const byN=(a,b)=>a.steps.length-b.steps.length||a.n-b.n;
 // ============ الوحدات ============
-const RAW=new Map(D.games.map(d=>[d.pos,d]));const isTrade=d=>{const r=RAW.get(d.pos);return quiet(d)&&r&&r.me===r.he&&r.me>0&&r.steps.length>=2};
-const two=d=>{const r=RAW.get(d.pos);return tally({...r,steps:r.steps.slice(0,2)})};
+const RAW=new Map(D.games.map(d=>[d.pos,d]));const isTrade=d=>{return d.me===d.he&&d.me>0&&!d.cr&&d.steps.length>=2};
 const ord=(k)=>(a,b)=>k(a)-k(b);const calm=d=>{const r=RAW.get(d.pos);return quiet(d)&&r&&!r.me&&!r.he}; // لا أكل ولا تضحية من الطرفين
 const S=[
  {id:'open',t:'الافتتاحيات',s:'خطط البداية ومصايدها',c:'#D6336C',ic:'play'},
@@ -70,7 +71,7 @@ const br=G.filter(d=>d.cr&&!kings(d)&&d.steps.length<=4).sort((a,b)=>a.steps.len
 add({id:'p2',sec:'plan',t:'الاختراق',sum:'متى تترك كل شي وتركض لآخر صف',ask:'افتح طريق الشيخ',
  idea:[{h:'الشيخ يسوى أكثر من حبتين',pos:bEx.pos,ar:ar3(bEx),demo:demo(bEx),t:'إذا خف الجناح اللي قدامك، احسب: كم خطوة لي لآخر صف، وكم حبة تقدر توقفني؟\nعادي تخسر حبة بالطريق إذا الثانية بتوصل.'}],
  items:pick(br,8)});
-const tr=G.filter(d=>isTrade(d)&&!kings(d)).map(d=>({...two(d),safe:d.safe,n:d.n,loss:d.loss})).filter(d=>d.me===d.he&&d.me>0||d.he===0&&d.me>0);const tx=tr[0];tr.shift();if(tx)used.push(tx.pos);
+const tr=G.filter(d=>isTrade(d)&&!kings(d)).sort((a,b)=>a.steps.length-b.steps.length);const tx=tr[0];tr.shift();if(tx)used.push(tx.pos);
 if(tx)add({id:'p3',sec:'plan',t:'متى تبدّل',sum:'وحدة بوحدة، بس الوضع بعدها لك',ask:'بدّل صح',
  idea:[{h:'التبديل مو تعادل',pos:tx.pos,ar:ar3(tx),demo:demo(tx),t:'قبل لا تبدّل اسأل: منو يلعب بعده؟ ووين بتوقف حبتي؟\nبدّل إذا تاخذ خانة أحسن أو إنت متقدم بالعدد. وإذا خسران، لا تستعجل.'}],
  items:pick(tr,7)});
@@ -125,7 +126,7 @@ add({id:'e5',sec:'end',t:'نهايات من مباريات',sum:'من ٤ إلى 
  idea:[{h:'احسب، لا تخمن',pos:gx.pos,ar:ar3(gx,1),t:'١. فيه أكلة إجبارية له؟\n٢. منو يوصل آخر صف أول؟\n٣. منو بتخلص حركاته؟'}],
  items:pick(g8,10)});
 // نتيجة الفحص الأخير (tools/after.js): وين يوصل الوضع بعد التمرين، والتكملة
-const AFN=new URL('./data/after.json',import.meta.url),AF=fs.existsSync(AFN)?JSON.parse(fs.readFileSync(AFN)):{};const fin=d=>{const a=AF[d.pos+'|'+d.steps.length];return a?{...d,af:a.af,ln:a.ln}:d};
+const AFN=new URL('./data/after.json',import.meta.url),AF=fs.existsSync(AFN)?JSON.parse(fs.readFileSync(AFN)):{};const fin=d=>{const a=AF[d.pos+'|'+d.steps.length];if(!a)return d;const has=(l,k,c)=>(l||[]).some(x=>x[0]===k&&x[1]===c);return{...d,steps:d.steps.map((s,k)=>{const al=s.ok.filter(c=>has(a.also,k,c));return{...s,ok:s.ok.filter(c=>!has(a.also,k,c)&&!has(a.drop,k,c)),...(al.length?{also:al}:{})}}),af:a.af,ln:a.ln}};
 const out=U.filter(u=>u.items.length>=3).map(u=>({...u,items:u.items.map(d=>fin(d.exact?d:slim(d)))}));
 fs.writeFileSync(new URL('../js/train-data.js',import.meta.url),'// ملف مولد من tools/build-train.js. كل الحلول مستخرجة ومفحوصة بالمحرك\nexport const SECTIONS='+JSON.stringify(S)+';\nexport const UNITS=[\n'+out.map(u=>JSON.stringify(u)).join(',\n')+'\n];\n');
 for(const u of U)console.log(u.id,u.t,'تمارين',u.items.length,'خطوات',u.items.map(i=>i.steps.length).join(''),'تدريب',(u.drills||[]).length);
