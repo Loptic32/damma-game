@@ -56,6 +56,6 @@ node tests/e2e.cjs layout         # game two learn jump cont still review time l
 node tests/vision.test.cjs 60     # دقة قراءة الصور
 ```
 
-بعد أي تعديل شغل `node tests/build-sw.js` عشان توصل النسخة الجديدة للموبايل.
+بعد أي تعديل شغل `node tests/build-sw.js` عشان توصل النسخة الجديدة للموبايل. يطلع زر «حدّث اللعبة» آخر الرئيسية، وما يتغير شي لين ينضغط.
 
 الخطوط: Readex Pro و Lalezar، برخصة SIL OFL.

@@ -4,7 +4,7 @@ import {SCREENS,$,app,bar,gear,btn,go,boot,swap} from './ui.js';
 import {S,load,save,initTime,today,weekDays,sum,streak,GOAL,onTime,record} from './store.js';
 import {ar} from './explain.js';import {LEVELS} from './levels.js';
 import {startGame} from './game.js';import {nextUnit,minText} from './learn.js';import './setup.js';
-import {parse,START,legalMoves,applyMove} from './rules.js';import {Board} from './board.js';
+import {parse,START,legalMoves,applyMove} from './rules.js';import {Board} from './board.js';import {updBtn,update,watch} from './update.js';
 const m$=s=>Math.floor(s/60);
 const dur=s=>{const m=m$(s);if(!m)return s>=1?'أقل من د':'—';const h=Math.floor(m/60);return h?`${ar(h)} س${m%60?` ${ar(m%60)} د`:''}`:`${ar(m)} د`};
 const days=n=>n===1?'يوم واحد':n===2?'يومين متتاليين':n<=10?`${ar(n)} أيام متتالية`:`${ar(n)} يوم متتالي`;
@@ -16,8 +16,8 @@ SCREENS.home=()=>{
   <button class="bx" data-a="go:stats"><span class="rw"><b>${t<60?'ابدأ تعليم اليوم':`صارلك ${minText(m$(t))} تعليم اليوم`}</b>${ic('next',20)}</span><span class="pb"><i style="width:${Math.min(100,t/GOAL*100)}%"></i></span></button>
   ${md('go:learn','book','تعلّم',nu.t,'p')}
   <div class="g2">${md('go:levels','bot','ضد البوت','١٠ مستويات')}${md('two','two','لاعبين','نفس الموبايل')}</div>
-  <div class="g2">${G?md('go:game','play','كمل لعبتك',G.mode==='bot'?`مستوى ${ar(G.level)}`:'لاعبين'):''}${md('go:setup','cam','ركّب وضع','أو صوّر لوحتك')}</div></main>`;
-  return{on:{two(){startGame('two',0,1)}}};
+  <div class="g2">${G?md('go:game','play','كمل لعبتك',G.mode==='bot'?`مستوى ${ar(G.level)}`:'لاعبين'):''}${md('go:setup','cam','ركّب وضع','أو صوّر لوحتك')}</div>${updBtn()}</main>`;
+  return{on:{two(){startGame('two',0,1)},upd(v,b){update(b)}}};
 };
 SCREENS.levels=()=>{
   let lv=S.level,f=S.first;
@@ -42,5 +42,5 @@ SCREENS.settings=()=>{
 (async()=>{
   const st=document.createElement('style');st.textContent=spriteCSS();document.head.append(st);
   await load();theme();matchMedia('(prefers-color-scheme: dark)').addEventListener('change',theme);initTime();boot('home');document.getElementById('app').hidden=false;
-  if('serviceWorker'in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+  if('serviceWorker'in navigator&&location.protocol!=='file:')watch().catch(()=>{});
 })();
