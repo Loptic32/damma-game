@@ -1,3 +1,5 @@
+// نفس الخانة للشيخ (أو معكوسها): ما نكرر نفس المكان أكثر من مرتين
+export const spot=d=>{const p=d.steps[0].best.split('-').map(Number),q=p[p.length-1],v=(p[0]&7)===(p[1]&7)?'v':'h',c=q&7;return p.length+v+(q>>3)+Math.min(c,7-c)};
 // متى يكون تمرينين نفس الشي؟ نفس حركاتي، حتى لو معكوسة يمين يسار أو مزحوفة على الجنب. ومتى يكون التمرين سهل زيادة؟
 import {parse,legalMoves,applyMove,promotes} from '../js/rules.js';const find=(b,s,c)=>legalMoves(b,s).find(m=>m.path.join('-')===c);
 const norm=paths=>{const one=f=>{const P=paths.map(p=>p.map(q=>[q>>3,f?7-(q&7):q&7])),c0=Math.min(...P.flat().map(x=>x[1]));return P.map(p=>p.map(([r,c])=>r+''+(c-c0)).join('-')).join('|')};return[one(0),one(1)].sort()[0]};
@@ -5,7 +7,8 @@ const norm=paths=>{const one=f=>{const P=paths.map(p=>p.map(q=>[q>>3,f?7-(q&7):q
 export const exact=d=>{const P=d.steps.map(s=>s.best.split('-').map(Number));return[P,P.map(p=>p.map(q=>(q&56)+7-(q&7)))].map(x=>x.map(p=>p.join('-')).join('|')).sort()[0]};
 // تمرينين يشبهون بعض: حركتين وفوق من حركاتي نفسها (أو معكوسة)، وهي نص الحل أو أكثر
 const mir=c=>c.split('-').map(q=>(q&56)+7-(q&7)).join('-'),two=c=>c.split('-').slice(0,3).join('-');
-export function alike(a,b){const A=a.steps.map(s=>two(s.best)),n=Math.min(A.length,b.steps.length);if(n<2)return false;return[b.steps.map(s=>two(s.best)),b.steps.map(s=>two(mir(s.best)))].some(B=>{const k=A.filter(x=>B.includes(x)).length;return k>=2&&k*2>=n})}
+export function alike(a,b,long=false){const A=a.steps.map(s=>two(s.best)),n=Math[long?'max':'min'](A.length,b.steps.length); // long: خطة طويلة تنتهي مثل خطة قصيرة مو نفسها
+  if(n<2)return false;return[b.steps.map(s=>two(s.best)),b.steps.map(s=>two(mir(s.best)))].some(B=>{const k=A.filter(x=>B.includes(x)).length;return k>=2&&k*2>=n})}
 export const sig=(d,n=99)=>norm(d.steps.slice(0,n).map(s=>s.best.split('-').map(Number)));
 // قلب الضربة: آخر أكلة كبيرة وقبلها التضحية اللي فتحتها
 export const core=d=>{const S=d.steps.map(s=>s.best.split('-').map(Number));let k=0;S.forEach((p,i)=>{if(p.length>S[k].length)k=i});return norm(S.slice(Math.max(0,k-1),k+1))};

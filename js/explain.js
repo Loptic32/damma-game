@@ -53,6 +53,12 @@ export function why(b,side,m,line=[],foe='البوت'){
   if(!fwd)return{t:'العب على الجنب',s:'تضيع دور، وتخليه هو اللي يتقدم لك'};
   return{t:'تقدم بهدوء',s:'حركة آمنة، ما ينأكل منك شي بعدها'};
 }
+// ليش خطته ما تمشي بعد حركتي؟ من اللوحة نفسها. th: خطته، get: كم كان بياكل
+export function stopped(b,m,th,get){const n=applyMove(b,m),p=th[0],f=legalMoves(n,-1).find(x=>x.path.join('-')===p);
+  if(!f)return legalMoves(n,-1)[0]?.caps.length?'صار مجبور ياكل، وخطته راحت':'سديت عليه، وحركته الأولى ما تصير';
+  const a=applyMove(n,f),L=legalMoves(a,1);if(!L.length)return'سديت عليه الخطة';if(!L[0].caps.length&&!f.caps.length)return'لو ضحى الحين، ما إنت مجبور تاكل';
+  const back=Math.min(...L.map(x=>{const r=legalMoves(applyMove(a,x),-1);return r[0]?.caps.length||0}));
+  return back===0?'لو ضحى الحين، تاكل حبته وما يقدر يرد':back<get?`لو ضحى الحين، ياكل ${pieces(back)} بس، وما تنجح خطته`:'لو ضحى الحين، ترد عليه أكلته'}
 // ليش هالحركة غلط. line: أقوى رد للخصم، bestLine: الحركة الصح وبعدها المتوقع
 export function wrong(b,side,m,line,best,bestLine,foe='الخصم'){
   const n=applyMove(b,m);let x=n,s=-side,mine=m.caps.length,his=0,crown=false,hisFirst=0;
