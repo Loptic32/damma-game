@@ -1,5 +1,5 @@
 // ملف مولد من tests/build-sw.js: يخلي اللعبة تشتغل بدون إنترنت
-const V='dama-2-d99be3042f';
+const V='dama-2-45cac5b184';
 // اليديدة تنزل وتنطر لين ينضغط «حدّث اللعبة». أول تثبيت، والنسخ اللي قبل الزر (اسمها بدون 2)، تشتغل على طول
 const F=["./","index.html","manifest.webmanifest","css/style.css","js/ai.js","js/app.js","js/art.js","js/board.js","js/brain.js","js/explain.js","js/game.js","js/hint.js","js/learn.js","js/levels.js","js/old-items.js","js/photo.js","js/picker.js","js/rules.js","js/search.js","js/setup.js","js/sound.js","js/speak.js","js/store.js","js/train-data.js","js/ui.js","js/update.js","js/vision-worker.js","js/vision.js","js/worker.js","fonts/lalezar-arabic-400-normal.woff2","fonts/lalezar-latin-400-normal.woff2","fonts/readex-pro-arabic-400-normal.woff2","fonts/readex-pro-arabic-500-normal.woff2","fonts/readex-pro-arabic-600-normal.woff2","fonts/readex-pro-arabic-700-normal.woff2","fonts/readex-pro-latin-400-normal.woff2","fonts/readex-pro-latin-600-normal.woff2","fonts/readex-pro-latin-700-normal.woff2","icons/icon-192.png","icons/icon-512.png","icons/maskable-512.png"];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(V).then(c=>c.addAll(F.map(f=>new Request(f,{cache:'reload'})))).then(async()=>{if(!registration.active||(await caches.keys()).some(k=>/^dama-(?!2-)/.test(k)))await self.skipWaiting()}))});

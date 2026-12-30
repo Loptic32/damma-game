@@ -26,7 +26,7 @@ const ord=(k)=>(a,b)=>k(a)-k(b);const calm=d=>{const r=RAW.get(d.pos);return qui
 const S=[
  {id:'open',t:'الافتتاحيات',s:'خطط البداية ومصايدها',c:'#D6336C',ic:'play'},
  {id:'plan',t:'الاستراتيجيات',s:'شلون تفكر بنص اللعبة',c:'#7B4BE0',ic:'scale'},
- {id:'hit',t:'الضربات',s:'تضحيات من حركتين إلى ٥',c:'#E07A1F',ic:'flame'},
+ {id:'hit',t:'الضربات',s:'تضحيات من ٣ حركات إلى ٥',c:'#E07A1F',ic:'flame'},
  {id:'king',t:'الشيخ',s:'شلون تستعمل شيخك',c:'#B7791F',ic:'king'},
  {id:'def',t:'الدفاع',s:'اقرا خطته، وبعدها وقفها',c:'#0E8A6B',ic:'shield'},
  {id:'end',t:'النهايات',s:'محسوبة لآخر نقلة',c:'#0F8FD0',ic:'cup'}];
@@ -87,10 +87,12 @@ add({id:'p5',sec:'plan',t:'الحركة الهادية',sum:'أقوى حركة،
  items:pick(mid,10)});
 // --- الضربات ---
 const sac=d=>find(parse(d.pos),1,d.steps[0].best).caps.length===0&&d.he>=1;const cb=G.filter(d=>net(d)>=1&&!kings(d)&&sac(d));
-const h1=cb.filter(d=>d.steps.length<=3).sort((a,b)=>a.steps.length-b.steps.length||b.loss-a.loss),h1x=h1.shift();used.push(h1x.pos);
-add({id:'h1',sec:'hit',t:'ضربات من حركتين و٣',sum:'تضحية، رد إجباري، وأكلة كبيرة',ask:'لق الضربة',
- idea:[{h:'دور الأكلة الإجبارية',pos:h1x.pos,ar:ar3(h1x),demo:demo(h1x),t:'كل ضربة تبدأ بسؤال: شنو أقدر أجبره ياكل؟\nبعد ما ياكل، وين راحت حبته؟ وأي طريق انفتح لك؟'}],
- items:(K=>[...pick(h1.filter(d=>d.steps.length===2),5,9,K),...pick(h1.filter(d=>d.steps.length===3),5,9,K)])(new Set())});
+// ضربات صعبة من tools/mine-trap.js (h1): ما ينقبل إلا اللي ينجح بـ hard() بـ tools/hard.js. اللي تضحي فيها أقل أول
+const HFN=new URL('./data/hit-raw.json',import.meta.url),HR=(fs.existsSync(HFN)?JSON.parse(fs.readFileSync(HFN)):[]).filter(d=>okp(d)&&d.steps.every(s=>s.ok.length<4)).sort((a,b)=>a.steps.length-b.steps.length||a.he-b.he||b.easy-a.easy);
+const h1x=HR.filter(d=>d.steps.length===3).shift()||HR[0];HR.splice(HR.indexOf(h1x),1);used.push(h1x.pos);
+add({id:'h1',sec:'hit',t:'ضربات من ٣ حركات و٤',sum:'تضحي أكثر من مرة، وبعدها الأكلة الكبيرة',ask:'لق الضربة',
+ idea:[{h:'أول تضحية ما تكفي',pos:h1x.pos,ar:ar3(h1x),demo:demo(h1x),t:'إذا التضحية الأولى ما جابت لك شي، لا تتركها. اسأل: بعد ما ياكل، شنو أقدر أجبره عليه مرة ثانية؟\nوفيه أكثر من تضحية تغريك، بس وحدة منها تكسب. احسب كل وحدة لآخرها قبل لا تلعب.'}],
+ items:(K=>[...pick(HR.filter(d=>d.steps.length===3),8,9,K),...pick(HR.filter(d=>d.steps.length===4),6,9,K)])(new Set())});
 const h2=[...G.filter(d=>net(d)>=1&&!kings(d)&&d.steps.length>=4&&sac(d)),...O.filter(d=>net(d)>=1&&d.steps.length>=4&&sac(d))].sort((a,b)=>a.steps.length-b.steps.length||b.loss-a.loss);const h2x=h2.shift();if(h2x){used.push(h2x.pos);
 add({id:'h2',sec:'hit',t:'ضربات طويلة',sum:'٤ حركات و٥ ورا بعض',ask:'لق الضربة، وكملها للأخير',
  idea:[{h:'لا توقف بنص الحساب',pos:h2x.pos,ar:ar3(h2x,3),demo:demo(h2x),t:'الضربة الطويلة سلسلة ردود إجبارية. ما دام هو مجبور، كمّل الحساب.\nوقف الحساب بس لما يصير عنده خيار حر.'}],
