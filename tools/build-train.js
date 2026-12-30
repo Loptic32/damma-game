@@ -1,14 +1,21 @@
 // يبني js/train-data.js: وحدات التعليم من بيانات المحرك (data/*.json) والشرح المكتوب هني
-import fs from 'node:fs';import {parse,START,format,legalMoves,applyMove,result,count,promotes} from '../js/rules.js';import {sq} from './openings.js';import {tally} from './shape.js';import {cutAt} from './settle.js';import {core,sig,exact,alike,spot,easy,fits} from './same.js';
+import fs from 'node:fs';import {parse,START,format,legalMoves,applyMove,result,count,promotes} from '../js/rules.js';import {sq} from './openings.js';import {tally} from './shape.js';import {cutAt} from './settle.js';import {hard,hardOpen,hardDef} from './hard.js';import {core,sig,exact,alike,spot,easy,fits} from './same.js';
 const D=JSON.parse(fs.readFileSync(new URL('./data/train-raw.json',import.meta.url)));
 const nums=c=>c.split('-').map(Number),find=(b,s,c)=>legalMoves(b,s).find(m=>m.path.join('-')===c);const g=(f,t)=>sq(f)+'-'+sq(t);
 const ham=(a,b)=>[...a].filter((c,i)=>c!==b[i]).length;const used=[];
 const AR=n=>String(n).replace(/\d/g,d=>'٠١٢٣٤٥٦٧٨٩'[d]);
 // يختار تمارين متنوعة من الأسهل للأصعب
 // ولا تمرين سهل زيادة. بنفس الوحدة ما تتكرر فكرة الضربة (ولا معكوسة ولا مزحوفة)، وبين كل الوحدات ما يتكرر حل ولا حل يشبهه. K: ضربات الوحدة
-const EX=new Set(),ALL=[];function pick(list,n,min=9,K=new Set(),end=false){const out=[];for(const d of list){if(out.length>=n)break;if(easy(d)||used.some(p=>ham(p,d.pos)<min))continue;if(d.steps.length>1){const c=end?sig(d):core(d),x=exact(d);if(K.has(c)||!end&&(EX.has(x)||ALL.some(p=>alike(p,d))))continue;K.add(c);EX.add(x);if(!end)ALL.push(d)}out.push(d);used.push(d.pos)}return out}
+const EX=new Set(),ALL=[];
+function pick(list,n,min=9,K=new Set(),end=false){const out=[];for(const d of list){if(out.length>=n)break;if(easy(d)||used.some(p=>ham(p,d.pos)<min))continue;if(d.steps.length>1){const c=end?sig(d):core(d),x=exact(d);if(K.has(c)||!end&&(EX.has(x)||ALL.some(p=>alike(p,d))))continue;K.add(c);EX.add(x);if(!end)ALL.push(d)}out.push(d);used.push(d.pos)}return out}
 // افتتاحية: أول شي من مباريات الخطة نفسها، وبعدها من باقي المباريات إذا فيها نفس الشكل والفكرة. من الأسهل للأصعب
-function trap(u,mine,n=9){const q={2:3,3:3,4:2,5:1},ok=l=>l.filter(d=>fits(u,d)).sort((a,b)=>a.steps.length-b.steps.length||(b.hard||0)-(a.hard||0)||a.ply-b.ply);const K=new Set(),out=pick(ok(mine),n,7,K);for(const k of[2,3,4,5]){const have=out.filter(d=>d.steps.length===k).length;if(out.length<n&&have<q[k])out.push(...pick(ok(G).filter(d=>d.steps.length===k),Math.min(q[k]-have,n-out.length),9,K))}if(out.length<n)out.push(...pick(ok(G),n-out.length,9,K));return out.sort((a,b)=>a.steps.length-b.steps.length)}
+// ما تنقبل إلا الصعبة (hardOpen بـ tools/hard.js)، والجديدة من data/open-hard.json
+const OHN=new URL('./data/open-hard.json',import.meta.url),OH=fs.existsSync(OHN)?JSON.parse(fs.readFileSync(OHN)):[];
+function trap(u,mine,n=9){const q={3:4,4:3,5:2},by=(a,b)=>a.steps.length-b.steps.length||a.he-b.he||(a.ply||0)-(b.ply||0),ok=l=>l.filter(d=>okp(d)&&fits(u,d)&&hardOpen(d)).sort(by);const K=new Set(),L=ok([...OH.filter(d=>d.trap===u),...mine]),out=[];
+  for(const k of[3,4,5])out.push(...pick(L.filter(d=>d.steps.length===k),q[k],7,K));if(out.length<n)out.push(...pick(L,n-out.length,7,K));if(out.length<n)out.push(...pick(ok([...G]),n-out.length,9,K));return out.sort(by)}
+// وحدات ما نبي تتغير إذا تغير غيرها: تنحفظ مثل ما هي بـ data/keep.json، والباقي ما يشبهها. لو تبي تبنيها من جديد شيلها من الملف
+const KPN=new URL('./data/keep.json',import.meta.url),KP=fs.existsSync(KPN)?JSON.parse(fs.readFileSync(KPN)):[];
+for(const u of KP){used.push(...u.idea.map(x=>x.pos));for(const d of u.items){used.push(d.pos);if(!d.th&&d.steps.length>1){ALL.push(d);EX.add(exact(d))}}}
 const slim=d=>({pos:d.pos,...(d.last?{last:d.last}:{}),steps:d.steps.map(s=>({ok:s.ok,best:s.best,...(s.reply?{reply:s.reply}:{})})).map((s,i,a)=>i===a.length-1?{ok:s.ok,best:s.best}:s),...(d.me?{me:d.me}:{}),...(d.he?{he:d.he}:{}),...(d.cr?{cr:1}:{}),...(d.win?{win:1}:{}),...(d.h?{h:d.h}:{}),...(d.t?{t:d.t}:{})});
 // اللي ما نجح بالفحص الأعمق (tests/train.test.js) ينشال
 const SK=new URL('./data/skip.txt',import.meta.url),skip=new Set(fs.existsSync(SK)?fs.readFileSync(SK,'utf8').split('\n').filter(Boolean):[]);
@@ -107,14 +114,14 @@ add({id:'h4',sec:'def',t:'ضد شيخ الخصم',sum:'عنده شيخ وإنت 
  items:pick(h4,8)})}
 // --- الدفاع: الخصم مجهز خطة (tools/mine-def.js). th: خطته من أول حركة له، get/give: كم بياكل وكم يضحي ---
 const DFN=new URL('./data/def-raw.json',import.meta.url),DF=(fs.existsSync(DFN)?JSON.parse(fs.readFileSync(DFN)):[]).filter(okp),fl=c=>c.split('-').map(q=>63-q).join('-');
-const his=d=>({pos:d.pos,steps:d.th.filter((_,i)=>i%2===0).map(c=>({best:fl(c)}))}),dAll=[];
+const his=d=>({pos:d.pos,steps:d.th.filter((_,i)=>i%2===0).map(c=>({best:fl(c)}))}),dAll=KP.flatMap(u=>u.items.filter(d=>d.th).map(his));
 // سهل قبل الصعب: طول الخطة، وهل يطيح فيها لاعب عمق ٢ و٣ (مستوى ٥)
 const lvl=d=>(d.K||1)*2+d.fool*1.5+(d.steps[0].ok.length===1?.5:0);
-function guard(f,n,L=DF){const K=new Set(),out=[];for(const d of L.filter(f).sort((a,b)=>lvl(a)-lvl(b))){if(out.length>=n)break;if(used.some(p=>ham(p,d.pos)<7))continue;if(d.th){const h=his(d),c=core(h);if(K.has(c)||dAll.some(p=>alike(p,h,true)))continue;K.add(c);dAll.push(h)}out.push(d);used.push(d.pos)}return out}
+function guard(f,n,L=DF,up=0){const K=new Set(),out=[];for(const d of L.filter(f).sort((a,b)=>up?lvl(b)-lvl(a):lvl(a)-lvl(b))){if(out.length>=n)break;if(used.some(p=>ham(p,d.pos)<7))continue;if(d.th){const h=his(d),c=core(h);if(K.has(c)||dAll.some(p=>alike(p,h,true)))continue;K.add(c);dAll.push(h)}out.push(d);used.push(d.pos)}return up?out.sort((a,b)=>lvl(a)-lvl(b)):out}
 const dslim=d=>({...slim({pos:d.pos,last:d.last,steps:d.steps}),...(d.th?{th:d.th,thOk:d.thOk,get:d.get,give:d.give,...(d.cr?{cr:1}:{}),...(d.gk?{gk:1}:{})}:{})});
-const defs=[
- {id:'d1',t:'يضحي وياكل أكثر',sum:'خطة من حركتين. أكثر شي يطيح الناس',f:d=>d.kind==='man'&&d.K===2&&!d.cr,h:'قبل كل حركة: شنو يبي؟',x:'تخيل إن الدور عليه (١): يضحي بحبة، تاكلها مجبور (٢)، وياكل أكثر منها (٣).\nإذا شفتها قبل، تحتاج حركة وحدة بس عشان تخربها.'},
- {id:'d2',t:'خطة من ٣ حركات',sum:'تضحيتين، وبعدها الضربة',f:d=>d.kind==='man'&&d.K===3&&!d.cr,h:'اتبع الأكل الإجباري',x:'هو ما يحتاج رضاك: كل تضحية تجبرك تاكل وتوديك لمكان يبيه.\nلا توقف عند أول أكلة. اسأل: وبعدها؟ لين يخلص الأكل.'},
+const defs=[ // d2 قبل d1: الأصعب ينختار أول
+ {id:'d2',t:'خطة من ٤ حركات',sum:'كل خطوة تجبرك على اللي بعدها',f:d=>d.kind==='man'&&d.K===4&&hardDef(d),h:'عد معاه خطوة خطوة',x:'كل ما أكلت، وقف واسأل: شنو صار فاضي ورا حباتي؟ هناك بيكون أكله الجاي.\nالخطة الطويلة فيها حلقة ضعيفة. حركة وحدة منك بمكانها تخربها كلها.'},
+ {id:'d1',t:'يضحي مرتين وياكل أكثر',sum:'خطة من ٣ حركات. تضحيته الأولى تغشك',f:d=>d.kind==='man'&&d.K===3&&d.get>d.give&&hardDef(d),h:'اتبع الأكل الإجباري',x:'هو ما يحتاج رضاك: كل تضحية تجبرك تاكل وتوديك لمكان يبيه.\nلا توقف عند أول أكلة. اسأل: وبعدها؟ لين يخلص الأكل. وبعدها لق الحركة اللي تخربها.'},
  {id:'d3',t:'يبي يوصل شيخ',sum:'يفتح طريق لآخر صف',f:d=>d.kind==='man'&&d.cr&&d.K<=3,h:'راقب آخر صف عندك',x:'أخطر خطة إنه يصير شيخ، حتى لو خسر حبتين.\nشوف أي عمود عندك ناقص حماية، وأي تضحية تفتحه له.'},
  {id:'d4',t:'خطط طويلة',sum:'٤ حركات و٥. أصعب شي',f:d=>d.kind==='man'&&d.K>=4,h:'ارجع من الأخير',x:'الخطط الطويلة تبدأ من ضربة كبيرة بالأخير. لق وين يقدر ياكل ٣ أو ٤ من حباتك ورا بعض، وبعدها اسأل: شلون يوصل لها؟'},
  {id:'d5',t:'الطعم: أي طريق تاكل؟',sum:'ضحى لك، وطريق واحد بس سليم',f:d=>d.kind==='cap',ask:'ضحى لك. أي طريق تاكل؟',h:'مو كل أكلة زينة',x:'إذا ضحى لك بحبة، فهو يبي حبتك توقف بمكان معين.\nقبل لا تاكل، شوف وين بتوقف بكل طريق، وشنو يقدر ياكل بعدها.'},
@@ -129,7 +136,7 @@ kun('k2','هدد وبعدها كل','حركة هادية بالشيخ، والأ
 kun('k3','أي طريق ياكل؟','شيخك لازم ياكل. وين توقفه؟','شيخك لازم ياكل. أي طريق؟','شوف وين بتوقف قبل لا تاكل','بعد الأكل يقدر شيخك يوقف بأكثر من خانة، وأحيانا عنده أكثر من طريق.\nاختار الخانة اللي ما ياكلك فيها، أو تخليك تاكل مرة ثانية.',guard(()=>true,13,few(kt('cap').sort((a,b)=>Math.min(3,b.me)-Math.min(3,a.me)||b.gap-a.gap),1).sort((a,b)=>a.me-b.me)).map(d=>({...d,route:1})),12);
 const kend=(K=>pick(kt('end').sort((a,b)=>a.steps.length-b.steps.length||a.n-b.n),11,5,K))(new Set());
 kun('k5','خلصها بالشيخ','حبات قليلة وشيخك معك. لا تضيعها','شلون تفوز فيها؟','وقف حبته، وبعدها صيد','بآخر اللعبة شيخك يمسك صف كامل وما يخلي حبة تعدي.\nوقف اللي بتوصل أول، وبعدها صيد الباقي وحدة وحدة، وخل حبتك توصل.',kend,10,KR.drills.length?{drills:KR.drills.slice(0,4)}:{});
-for(const D0 of defs){const l=guard(D0.f,13);if(l.length<+(process.env.MIN||4))continue;const e=l.splice(Math.max(1,l.findIndex(d=>(d.th?.length||0)>=3)),1)[0];add({id:D0.id,sec:D0.sec||'def',t:D0.t,sum:D0.sum,...(D0.ask?{ask:D0.ask}:{}),idea:[{h:D0.h,pos:e.pos,...(e.th?{ar:e.th.slice(0,3).map((c,k)=>[c,k%2?1:-1,k+1]),demo:e.th,first:-1}:{ar:[[e.steps[0].best,1]],no:nums(e.bad).slice(-1)}),t:D0.x}],items:l.map(d=>({...dslim(d),def:1}))})}
+for(const D0 of defs){const l=guard(D0.f,13,DF,/^d[12]$/.test(D0.id));if(l.length<+(process.env.MIN||4))continue;const e=l.splice(Math.max(1,l.findIndex(d=>(d.th?.length||0)>=3)),1)[0];add({id:D0.id,sec:D0.sec||'def',t:D0.t,sum:D0.sum,...(D0.ask?{ask:D0.ask}:{}),idea:[{h:D0.h,pos:e.pos,...(e.th?{ar:e.th.slice(0,3).map((c,k)=>[c,k%2?1:-1,k+1]),demo:e.th,first:-1}:{ar:[[e.steps[0].best,1]],no:nums(e.bad).slice(-1)}),t:D0.x}],items:l.map(d=>({...dslim(d),def:1}))})}
 // --- النهايات (من الحل الكامل) ---
 const E3=k=>D.end[k].items.filter(okp).filter(i=>i.steps.slice(0,-1).every(s=>s.ok.length<=2)).map(i=>({...tally(i),exact:1}));const ex=(k,f,n)=>pick(E3(k).filter(f||(()=>1)),n,2,new Set(),true).map(d=>({...slim(d),exact:1}));
 const dr=(k,lo,hi,n)=>{const l=D.end[k].drill.filter(d=>d.dtw>=lo&&d.dtw<=hi).sort((a,b)=>a.dtw-b.dtw);const o=[];for(let i=0;i<n&&l.length;i++)o.push(l[Math.floor(i*(l.length-1)/Math.max(1,n-1))]);return[...new Set(o)].map(d=>({pos:d.pos,goal:'win',max:Math.ceil(d.dtw/2)*2+8}))};
@@ -156,8 +163,9 @@ add({id:'e5',sec:'end',t:'نهايات من مباريات',sum:'من ٤ إلى 
  items:pick(g8,10)});
 // نتيجة الفحص الأخير (tools/after.js): وين يوصل الوضع بعد التمرين، والتكملة
 const AFN=new URL('./data/after.json',import.meta.url),AF=fs.existsSync(AFN)?JSON.parse(fs.readFileSync(AFN)):{};const fin=d=>{const a=AF[d.pos+'|'+d.steps.length];if(!a)return d;if(a.def)return{...d,steps:[{ok:a.def.ok,best:a.def.ok[0],...(a.def.also.length?{also:a.def.also}:{})}],...(a.tha?{tha:a.tha}:{}),af:a.af,ln:a.ln};const has=(l,k,c)=>(l||[]).some(x=>x[0]===k&&x[1]===c);return{...d,steps:d.steps.map((s,k)=>{const al=s.ok.filter(c=>has(a.also,k,c));return{...s,ok:s.ok.filter(c=>!has(a.also,k,c)&&!has(a.drop,k,c)),...(al.length?{also:al}:{})}}),...(a.tha?{tha:a.tha}:{}),af:a.af,ln:a.ln}};
+for(const u of KP){const i=U.findIndex(x=>x.id===u.id);if(i>=0)U[i]={...u,kept:1};else U.push({...u,kept:1})}
 const OD=['k1','k2','k3','h3','k4','k5','d1','d5','d2','d3','d6','d4','p4','h4'],so=u=>S.findIndex(s=>s.id===u.sec)*100+Math.max(0,OD.indexOf(u.id));U.sort((a,b)=>so(a)-so(b));
-const out=U.filter(u=>u.items.length>=(+process.env.MIN||3)).map(u=>({...u,items:u.items.map(d=>fin(d.exact?d:d.def?(({def,...x})=>x)(d):slim(d)))}));
+const out=U.filter(u=>u.items.length>=(+process.env.MIN||3)).map(({kept,...u})=>kept?u:({...u,items:u.items.map(d=>fin(d.exact?d:d.def?(({def,...x})=>x)(d):slim(d)))}));
 fs.writeFileSync(new URL('../js/train-data.js',import.meta.url),'// ملف مولد من tools/build-train.js. كل الحلول مستخرجة ومفحوصة بالمحرك\nexport const SECTIONS='+JSON.stringify(S)+';\nexport const UNITS=[\n'+out.map(u=>JSON.stringify(u)).join(',\n')+'\n];\n');
 for(const u of U)console.log(u.id,u.t,'تمارين',u.items.length,'خطوات',u.items.map(i=>i.steps.length).join(''),'تدريب',(u.drills||[]).length);
 
